@@ -14,6 +14,7 @@ type SessionRepository struct {
 
 // NewSessionRepository creates a new SessionRepository.
 func NewSessionRepository(db *gorm.DB) *SessionRepository {
+	guard(db)
 	return &SessionRepository{db: db}
 }
 

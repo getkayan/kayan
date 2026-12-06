@@ -22,6 +22,7 @@ func newSharedDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
+	declareSingleTenant(t, db)
 	t.Cleanup(func() {
 		sql, err := db.DB()
 		if err == nil {
@@ -38,7 +39,7 @@ func newMFARepo(t *testing.T) *MFARepository {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	repo := NewMFARepository(db)
+	repo := NewMFARepository(declareSingleTenant(t, db))
 	if err := repo.AutoMigrate(); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -250,7 +251,7 @@ func newDeviceRepo(t *testing.T) *DeviceRepository {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	repo := NewDeviceRepository(db)
+	repo := NewDeviceRepository(declareSingleTenant(t, db))
 	if err := repo.AutoMigrate(); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

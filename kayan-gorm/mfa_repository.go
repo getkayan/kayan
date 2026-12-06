@@ -35,6 +35,7 @@ func WithMFAClock(c domain.Clock) MFAOption {
 
 // NewMFARepository returns a GORM-backed [mfa.MFAStore].
 func NewMFARepository(db *gorm.DB, opts ...MFAOption) *MFARepository {
+	guard(db)
 	r := &MFARepository{db: db}
 	for _, opt := range opts {
 		opt(r)
@@ -48,7 +49,7 @@ func NewMFARepository(db *gorm.DB, opts ...MFAOption) *MFARepository {
 // For development only; production deployments should run versioned
 // migrations.
 func (r *MFARepository) AutoMigrate() error {
-	return r.db.AutoMigrate(&gormEnrollment{}, &gormChallenge{}, &gormRecoveryCode{})
+	return migrator(r.db).AutoMigrate(&gormEnrollment{}, &gormChallenge{}, &gormRecoveryCode{})
 }
 
 // --- models ---

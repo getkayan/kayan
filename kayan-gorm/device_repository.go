@@ -22,6 +22,7 @@ var _ device.Store = (*DeviceRepository)(nil)
 
 // NewDeviceRepository returns a GORM-backed [device.Store].
 func NewDeviceRepository(db *gorm.DB) *DeviceRepository {
+	guard(db)
 	return &DeviceRepository{db: db}
 }
 
@@ -30,7 +31,7 @@ func NewDeviceRepository(db *gorm.DB) *DeviceRepository {
 // For development only; production deployments should run versioned
 // migrations.
 func (r *DeviceRepository) AutoMigrate() error {
-	return r.db.AutoMigrate(&gormDevice{})
+	return migrator(r.db).AutoMigrate(&gormDevice{})
 }
 
 type gormDevice struct {

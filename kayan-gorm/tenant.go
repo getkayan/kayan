@@ -1,11 +1,13 @@
 package gormstore
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/getkayan/kayan/core/tenant"
 	"gorm.io/gorm"
@@ -44,6 +46,7 @@ func builtinScopedModels() []any {
 
 // isolation holds the state shared by one database's callbacks.
 type isolation struct {
+	mode   atomic.Int32 // a Tenancy
 	mu     sync.RWMutex
 	tables map[string]struct{} // lower-case names of tenant-scoped tables
 }
@@ -123,47 +126,196 @@ func (iso *isolation) mentionsScopedTable(sql string) (string, bool) {
 // The callbacks are a GORM-level guarantee. SQL that does not pass through
 // GORM -- another client, a migration tool, psql -- is not covered.
 func RegisterTenantIsolation(db *gorm.DB, models ...any) error {
-	iso := &isolation{tables: make(map[string]struct{})}
-	for _, model := range append(builtinScopedModels(), models...) {
-		if _, ok := tenant.AsScoped(model); !ok {
-			return fmt.Errorf("gormstore: %T does not implement tenant.Scoped", model)
+	iso, err := isolationFor(db)
+	if err != nil {
+		return err
+	}
+	if !iso.mode.CompareAndSwap(int32(tenancyUndeclared), int32(MultiTenant)) && Tenancy(iso.mode.Load()) != MultiTenant {
+		return ErrTenancyConflict
+	}
+	for _, model := range models {
+		if err := iso.learnModel(db, model); err != nil {
+			return err
 		}
-		stmt := &gorm.Statement{DB: db}
-		if err := stmt.Parse(model); err != nil {
-			return fmt.Errorf("gormstore: parse %T: %w", model, err)
+	}
+	return nil
+}
+
+// RegisterSingleTenant declares that db serves one tenant, so tenant-scoped
+// tables are used without a tenant predicate and rows keep tenant_id = ”.
+//
+// Every Kayan repository refuses to touch a tenant-scoped table until the
+// database declares one of the two modes. Isolation that silently does not
+// happen because a registration call was forgotten looks exactly like
+// isolation that works -- until a second tenant's data appears. Declaring
+// single-tenant makes the choice visible in code review.
+//
+// A tenant in the context is an error under this mode: a database declared
+// single-tenant that is serving tenant-scoped requests is misconfigured, and
+// serving them would mix tenants in one table.
+func RegisterSingleTenant(db *gorm.DB) error {
+	iso, err := isolationFor(db)
+	if err != nil {
+		return err
+	}
+	if !iso.mode.CompareAndSwap(int32(tenancyUndeclared), int32(SingleTenant)) && Tenancy(iso.mode.Load()) != SingleTenant {
+		return ErrTenancyConflict
+	}
+	return nil
+}
+
+// Tenancy is the isolation mode a database declared.
+type Tenancy int32
+
+const (
+	tenancyUndeclared Tenancy = iota
+	// SingleTenant is declared by [RegisterSingleTenant].
+	SingleTenant
+	// MultiTenant is declared by [RegisterTenantIsolation].
+	MultiTenant
+)
+
+// Errors reported about the declared tenancy.
+var (
+	// ErrTenantIsolationNotRegistered reports a statement on a tenant-scoped
+	// table, through a Kayan repository, on a database that declared neither
+	// [RegisterTenantIsolation] nor [RegisterSingleTenant].
+	ErrTenantIsolationNotRegistered = errors.New("gormstore: tenancy not declared on this database; call RegisterTenantIsolation or RegisterSingleTenant")
+
+	// ErrTenantInSingleTenantDB reports a tenant in the context of a
+	// statement on a database declared single-tenant.
+	ErrTenantInSingleTenantDB = errors.New("gormstore: a tenant is in the context but the database was declared single-tenant")
+
+	// ErrTenancyConflict reports a second, different tenancy declaration.
+	ErrTenancyConflict = errors.New("gormstore: the database already declared a different tenancy")
+)
+
+// pluginName is the key the isolation state is stored under in
+// gorm.Config.Plugins. GORM shares the config, and the callbacks on it,
+// across every session derived from one gorm.Open, so the state lives there
+// rather than in a package-level map that would keep every database alive.
+const pluginName = "kayan:tenant_isolation"
+
+// isolationMu serialises installation: gorm.Config.Plugins is a plain map.
+var isolationMu sync.Mutex
+
+// Name implements gorm.Plugin.
+func (iso *isolation) Name() string { return pluginName }
+
+// Initialize implements gorm.Plugin by installing the callbacks.
+func (iso *isolation) Initialize(db *gorm.DB) error {
+	for _, model := range builtinScopedModels() {
+		if err := iso.learnModel(db, model); err != nil {
+			return err
 		}
-		iso.learn(stmt.Schema.Table)
 	}
 
 	callbacks := []struct {
 		name     string
+		fn       func(*gorm.DB)
 		register func(string, func(*gorm.DB)) error
 	}{
-		{"kayan:tenant_query", db.Callback().Query().Before("gorm:query").Register},
-		{"kayan:tenant_update", db.Callback().Update().Before("gorm:update").Register},
-		{"kayan:tenant_update_pin", db.Callback().Update().Before("gorm:update").Register},
-		{"kayan:tenant_delete", db.Callback().Delete().Before("gorm:delete").Register},
-		{"kayan:tenant_row", db.Callback().Row().Before("gorm:row").Register},
-		{"kayan:tenant_raw", db.Callback().Raw().Before("gorm:raw").Register},
+		{"kayan:tenant_query", iso.scopeQuery, db.Callback().Query().Before("gorm:query").Register},
+		{"kayan:tenant_update", iso.scopeQuery, db.Callback().Update().Before("gorm:update").Register},
+		{"kayan:tenant_update_pin", iso.pinTenantOnUpdate, db.Callback().Update().Before("gorm:update").Register},
+		{"kayan:tenant_delete", iso.scopeQuery, db.Callback().Delete().Before("gorm:delete").Register},
+		{"kayan:tenant_row", iso.scopeQuery, db.Callback().Row().Before("gorm:row").Register},
+		{"kayan:tenant_raw", iso.scopeQuery, db.Callback().Raw().Before("gorm:raw").Register},
+		{"kayan:tenant_create", iso.stampTenant, db.Callback().Create().Before("gorm:create").Register},
+		{"kayan:tenant_upsert_check", checkUpsert, db.Callback().Create().After("gorm:create").Register},
 	}
-
 	for _, cb := range callbacks {
-		fn := iso.scopeQuery
-		if cb.name == "kayan:tenant_update_pin" {
-			fn = iso.pinTenantOnUpdate
-		}
-		if err := cb.register(cb.name, fn); err != nil {
+		if err := cb.register(cb.name, cb.fn); err != nil {
 			return fmt.Errorf("gormstore: register %s: %w", cb.name, err)
 		}
 	}
-
-	if err := db.Callback().Create().Before("gorm:create").Register("kayan:tenant_create", iso.stampTenant); err != nil {
-		return fmt.Errorf("gormstore: register kayan:tenant_create: %w", err)
-	}
-	if err := db.Callback().Create().After("gorm:create").Register("kayan:tenant_upsert_check", checkUpsert); err != nil {
-		return fmt.Errorf("gormstore: register kayan:tenant_upsert_check: %w", err)
-	}
 	return nil
+}
+
+// isolationFor returns the database's isolation state, installing the
+// callbacks the first time. Repository constructors call it, so a database
+// used by Kayan always has the callbacks -- in the undeclared mode they
+// refuse scoped statements rather than run them unscoped.
+func isolationFor(db *gorm.DB) (*isolation, error) {
+	isolationMu.Lock()
+	defer isolationMu.Unlock()
+	if p, ok := db.Config.Plugins[pluginName]; ok {
+		return p.(*isolation), nil
+	}
+	iso := &isolation{tables: make(map[string]struct{})}
+	if err := db.Use(iso); err != nil {
+		return nil, fmt.Errorf("gormstore: install tenant isolation: %w", err)
+	}
+	return iso, nil
+}
+
+// guard installs the isolation callbacks for a repository constructor.
+//
+// Constructors return no error, and failing here means GORM refused to
+// register a callback -- a programming error that would otherwise leave the
+// database unguarded.
+func guard(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	if _, err := isolationFor(db); err != nil {
+		panic(err)
+	}
+}
+
+func (iso *isolation) learnModel(db *gorm.DB, model any) error {
+	if _, ok := tenant.AsScoped(model); !ok {
+		return fmt.Errorf("gormstore: %T does not implement tenant.Scoped", model)
+	}
+	stmt := &gorm.Statement{DB: db}
+	if err := stmt.Parse(model); err != nil {
+		return fmt.Errorf("gormstore: parse %T: %w", model, err)
+	}
+	iso.learn(stmt.Schema.Table)
+	return nil
+}
+
+// migrator returns db under a system context for schema work. GORM's
+// migrator inspects an existing table with SELECT * ... LIMIT 1, which the
+// isolation callbacks would otherwise scope or refuse; migration spans every
+// tenant by nature.
+func migrator(db *gorm.DB) *gorm.DB {
+	ctx := db.Statement.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return db.WithContext(tenant.WithSystemContext(ctx))
+}
+
+// proceed applies the declared tenancy before any multi-tenant logic, and
+// reports whether that logic should run.
+func (iso *isolation) proceed(db *gorm.DB) bool {
+	switch Tenancy(iso.mode.Load()) {
+	case MultiTenant:
+		return true
+	case SingleTenant:
+		if tenant.IDFromContext(db.Statement.Context) != "" && iso.touchesScoped(db) {
+			_ = db.AddError(ErrTenantInSingleTenantDB)
+		}
+		return false
+	default:
+		// An explicit system context is deliberate cross-tenant work, which
+		// needs no declared tenancy; everything else does.
+		if !tenant.IsSystemContext(db.Statement.Context) && iso.touchesScoped(db) {
+			_ = db.AddError(ErrTenantIsolationNotRegistered)
+		}
+		return false
+	}
+}
+
+// touchesScoped reports whether a statement reaches a tenant-scoped table in
+// any form.
+func (iso *isolation) touchesScoped(db *gorm.DB) bool {
+	if iso.unscopable(db.Statement) != nil {
+		return true
+	}
+	kind, err := iso.classify(db)
+	return err != nil || kind == targetScoped
 }
 
 // target describes how a statement relates to the scoped tables.
@@ -349,7 +501,7 @@ func (iso *isolation) varsReference(vars []any) (string, bool) {
 // since inserts are stamped by the callback rather than by the caller --
 // would otherwise move its row out of the tenant into the empty tenant, which no one can read.
 func (iso *isolation) pinTenantOnUpdate(db *gorm.DB) {
-	if db.Statement == nil || db.Error != nil {
+	if db.Statement == nil || db.Error != nil || Tenancy(iso.mode.Load()) != MultiTenant {
 		return
 	}
 	if kind, err := iso.classify(db); err != nil || kind != targetScoped {
@@ -496,7 +648,7 @@ func rowCount(v reflect.Value) int64 {
 
 // scopeQuery adds the tenant predicate to a statement, or refuses it.
 func (iso *isolation) scopeQuery(db *gorm.DB) {
-	if db.Statement == nil || db.Error != nil {
+	if db.Statement == nil || db.Error != nil || !iso.proceed(db) {
 		return
 	}
 
@@ -535,7 +687,7 @@ func (iso *isolation) scopeQuery(db *gorm.DB) {
 
 // stampTenant assigns the ambient tenant to a record being inserted.
 func (iso *isolation) stampTenant(db *gorm.DB) {
-	if db.Statement == nil || db.Error != nil {
+	if db.Statement == nil || db.Error != nil || !iso.proceed(db) {
 		return
 	}
 
@@ -701,7 +853,3 @@ func containsWord(sql, word string) bool {
 	}
 	return false
 }
-
-// ErrTenantIsolationNotRegistered reports that a tenant-scoped model was used
-// on a database with no isolation callbacks.
-var ErrTenantIsolationNotRegistered = errors.New("gormstore: tenant isolation is not registered on this database")

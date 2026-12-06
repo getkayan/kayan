@@ -37,6 +37,12 @@ func main() {
 		log.Fatalf("connect to Redis: %v", err)
 	}
 
+	// This deployment serves one tenant. A multi-tenant one calls
+	// gormstore.RegisterTenantIsolation instead; Kayan refuses tenant-scoped
+	// queries until one of the two is declared.
+	if err := gormstore.RegisterSingleTenant(db); err != nil {
+		log.Fatalf("declare tenancy: %v", err)
+	}
 	repo := gormstore.NewRepository(db)
 	app := newApplication(
 		repo,

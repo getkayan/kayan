@@ -25,7 +25,26 @@ func Register(name string, provider any) {
 	providers[name] = provider
 }
 
+// StorageOptions configures [NewStorage] for a GORM dialect. Pass it, or a
+// pointer to it, as the extra argument.
+type StorageOptions struct {
+	// Gorm is the GORM configuration. Nil means the defaults.
+	Gorm *gorm.Config
+
+	// Tenancy declares how the database is shared: [SingleTenant] or
+	// [MultiTenant]. Left zero, the repository refuses every statement on a
+	// tenant-scoped table with [ErrTenantIsolationNotRegistered].
+	Tenancy Tenancy
+
+	// ScopedModels are caller-defined [tenant.Scoped] models, registered
+	// with [RegisterTenantIsolation] when Tenancy is MultiTenant.
+	ScopedModels []any
+}
+
 // NewStorage creates a new storage implementation based on the registered name.
+//
+// For a GORM dialect, extra is a [StorageOptions] -- which is how the
+// database declares its tenancy -- or, for compatibility, a *gorm.Config.
 func NewStorage(name string, dsn string, extra any, models ...any) (domain.Storage, error) {
 	registryMu.RLock()
 	provider, ok := providers[name]
@@ -37,12 +56,32 @@ func NewStorage(name string, dsn string, extra any, models ...any) (domain.Stora
 
 	// Case 1: Standard GORM DialectorOpener
 	if opener, ok := provider.(DialectorOpener); ok {
-		gormConfig, _ := extra.(*gorm.Config)
-		if gormConfig == nil {
-			gormConfig = &gorm.Config{}
+		var opts StorageOptions
+		switch e := extra.(type) {
+		case StorageOptions:
+			opts = e
+		case *StorageOptions:
+			if e != nil {
+				opts = *e
+			}
+		case *gorm.Config:
+			opts.Gorm = e
+		}
+		if opts.Gorm == nil {
+			opts.Gorm = &gorm.Config{}
 		}
 
-		db, err := gorm.Open(opener(dsn), gormConfig)
+		db, err := gorm.Open(opener(dsn), opts.Gorm)
+		if err != nil {
+			return nil, err
+		}
+
+		switch opts.Tenancy {
+		case SingleTenant:
+			err = RegisterSingleTenant(db)
+		case MultiTenant:
+			err = RegisterTenantIsolation(db, opts.ScopedModels...)
+		}
 		if err != nil {
 			return nil, err
 		}

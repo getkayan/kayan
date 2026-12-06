@@ -16,12 +16,13 @@ type ReBACRepository struct {
 
 // NewReBACRepository creates a new ReBAC repository.
 func NewReBACRepository(db *gorm.DB) *ReBACRepository {
+	guard(db)
 	return &ReBACRepository{db: db}
 }
 
 // AutoMigrate creates the necessary tables for ReBAC.
 func (r *ReBACRepository) AutoMigrate() error {
-	return r.db.AutoMigrate(&gormRelationTuple{})
+	return migrator(r.db).AutoMigrate(&gormRelationTuple{})
 }
 
 // WriteTuple creates or updates a relationship tuple.

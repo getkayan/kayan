@@ -255,7 +255,7 @@ func stripComments(sql string) string {
 func columnSet(t *testing.T, db *gorm.DB, table string) map[string]bool {
 	t.Helper()
 
-	types, err := db.Migrator().ColumnTypes(table)
+	types, err := migrator(db).Migrator().ColumnTypes(table)
 	if err != nil {
 		t.Fatalf("column types for %s: %v", table, err)
 	}

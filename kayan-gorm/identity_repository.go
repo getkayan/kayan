@@ -16,6 +16,7 @@ type IdentityRepository struct {
 
 // NewIdentityRepository creates a new IdentityRepository.
 func NewIdentityRepository(db *gorm.DB) *IdentityRepository {
+	guard(db)
 	return &IdentityRepository{db: db}
 }
 

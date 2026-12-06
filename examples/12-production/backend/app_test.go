@@ -27,6 +27,9 @@ func testApplication(t *testing.T, allowRegistration bool) *application {
 	}
 	sqlDB.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = sqlDB.Close() })
+	if err := gormstore.RegisterSingleTenant(db); err != nil {
+		t.Fatalf("declare tenancy: %v", err)
+	}
 	repo := gormstore.NewRepository(db)
 	if err := repo.AutoMigrateDev(); err != nil {
 		t.Fatalf("migrate: %v", err)

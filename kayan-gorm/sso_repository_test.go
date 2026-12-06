@@ -8,7 +8,7 @@ import (
 )
 
 func TestGORMSSORepositoryLifecycle(t *testing.T) {
-	db := setupSQLiteDB(t)
+	db := declareSingleTenant(t, setupSQLiteDB(t))
 	if err := db.AutoMigrate(&gormSSOSession{}, &gormAppSession{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestGORMSSORepositoryLifecycle(t *testing.T) {
 }
 
 func TestGORMSSORepositoryCreateJoinsExisting(t *testing.T) {
-	db := setupSQLiteDB(t)
+	db := declareSingleTenant(t, setupSQLiteDB(t))
 	if err := db.AutoMigrate(&gormSSOSession{}, &gormAppSession{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

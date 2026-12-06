@@ -21,7 +21,7 @@ func TestRepository_AuditEventLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open postgres: %v", err)
 	}
-	repo := NewRepository(db)
+	repo := NewRepository(declareSingleTenant(t, db))
 	if err := repo.AutoMigrate(); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

@@ -33,6 +33,7 @@ type AdminStores struct {
 // repositories, so an administrative change is visible to authorization and
 // login immediately.
 func NewAdminStores(db *gorm.DB) *AdminStores {
+	guard(db)
 	return &AdminStores{
 		Users:    &AdminUserStore{db: db},
 		Sessions: &AdminSessionStore{db: db},

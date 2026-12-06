@@ -43,9 +43,19 @@ func setupSQLiteDB(t *testing.T) *gorm.DB {
 	return db
 }
 
+// declareSingleTenant marks a test database single-tenant. Kayan refuses
+// tenant-scoped statements until a database declares its tenancy.
+func declareSingleTenant(t *testing.T, db *gorm.DB) *gorm.DB {
+	t.Helper()
+	if err := RegisterSingleTenant(db); err != nil {
+		t.Fatalf("declare single tenant: %v", err)
+	}
+	return db
+}
+
 func setupRepo(t *testing.T) *Repository {
 	t.Helper()
-	db := setupSQLiteDB(t)
+	db := declareSingleTenant(t, setupSQLiteDB(t))
 	repo := NewRepository(db)
 	if err := repo.AutoMigrate(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -391,7 +401,7 @@ func TestSQLite_AuditEventLifecycle(t *testing.T) {
 
 func TestSQLite_RBAC(t *testing.T) {
 	ctx := context.Background()
-	db := setupSQLiteDB(t)
+	db := declareSingleTenant(t, setupSQLiteDB(t))
 	if err := db.AutoMigrate(&RoleAssignment{}); err != nil {
 		t.Fatalf("migrate RBAC: %v", err)
 	}

@@ -63,6 +63,7 @@ var (
 //	repo := gormstore.NewRBACRepository(db)
 //	strategy := rbac.NewStorageStrategy(repo, repo)
 func NewRBACRepository(db *gorm.DB) *RBACRepository {
+	guard(db)
 	return &RBACRepository{db: db}
 }
 
@@ -71,7 +72,7 @@ func NewRBACRepository(db *gorm.DB) *RBACRepository {
 // For development only; production applies the versioned SQL from
 // [Migrations].
 func (r *RBACRepository) AutoMigrate() error {
-	return r.db.AutoMigrate(&RoleAssignment{}, &RoleDefinition{})
+	return migrator(r.db).AutoMigrate(&RoleAssignment{}, &RoleDefinition{})
 }
 
 // --- assignments ---

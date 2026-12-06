@@ -38,7 +38,10 @@ func (gormAppSession) TableName() string { return "sso_app_sessions" }
 type SSORepository struct{ db *gorm.DB }
 
 // NewSSORepository creates a GORM-backed SSO store.
-func NewSSORepository(db *gorm.DB) *SSORepository { return &SSORepository{db: db} }
+func NewSSORepository(db *gorm.DB) *SSORepository {
+	guard(db)
+	return &SSORepository{db: db}
+}
 
 func (r *SSORepository) CreateOrJoinSSOSession(ctx context.Context, candidate *session.SSOSession) (*session.SSOSession, error) {
 	for attempt := 0; attempt < 3; attempt++ {

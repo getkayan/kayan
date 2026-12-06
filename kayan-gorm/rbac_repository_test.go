@@ -17,7 +17,7 @@ func newRBACRepo(t *testing.T) *RBACRepository {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	repo := NewRBACRepository(db)
+	repo := NewRBACRepository(declareSingleTenant(t, db))
 	if err := repo.AutoMigrate(); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

@@ -117,7 +117,7 @@ func (r *Repository) AutoMigrateDev(models ...any) error {
 		&RoleDefinition{},
 	}
 	allModels := append(baseModels, models...)
-	return r.db.AutoMigrate(allModels...)
+	return migrator(r.db).AutoMigrate(allModels...)
 }
 
 // SaveEvent implements audit.AuditStore.
