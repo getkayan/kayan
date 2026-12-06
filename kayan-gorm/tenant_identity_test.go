@@ -188,25 +188,80 @@ func TestScopedIdentityModelIsIsolated(t *testing.T) {
 	}
 }
 
-// TestUnscopedIdentityModelIsNotIsolated documents the sharp edge rather than
-// hiding it. GetIdentity queries the caller's own struct, so a model that does
-// not implement tenant.Scoped is invisible to the isolation callbacks and is
-// read across tenants. The library cannot fix this from the adapter side: it
-// does not own the type. A multi-tenant deployment must implement
-// tenant.Scoped on its identity model, and this test fails the day the
-// callback starts covering unscoped models so the documentation cannot
-// silently go stale.
-func TestUnscopedIdentityModelIsNotIsolated(t *testing.T) {
-	repo := newIsolatedRepo(t)
+// TestCoreIdentityIsTenantScoped covers the default identity type.
+//
+// identity.Identity has no tenant field, so it cannot implement tenant.Scoped
+// and the callbacks passed it through: CreateIdentity wrote it with an empty
+// tenant_id, and GetIdentity, FindIdentity, ListIdentities, and
+// DeleteIdentity reached it from any tenant. The repository now stores it
+// through gormIdentity.
+func TestCoreIdentityIsTenantScoped(t *testing.T) {
+	core := func() any { return &identity.Identity{} }
 
-	if err := repo.CreateIdentity(tenantCtx("tenant-a"), &identity.Identity{ID: "shared-id"}); err != nil {
-		t.Fatalf("create identity: %v", err)
+	seed := func(t *testing.T) *Repository {
+		t.Helper()
+		repo := newIsolatedRepo(t)
+		if err := repo.CreateIdentity(tenantCtx("tenant-a"), &identity.Identity{ID: "shared-id", State: "active"}); err != nil {
+			t.Fatalf("create identity: %v", err)
+		}
+		return repo
 	}
 
-	if _, err := repo.GetIdentity(tenantCtx("tenant-b"), func() any { return &identity.Identity{} }, "shared-id"); err != nil {
-		t.Skipf("unscoped BYOS models are now isolated (%v); update the tenancy docs "+
-			"and TestScopedIdentityModelIsIsolated to match", err)
-	}
+	t.Run("create stamps the tenant", func(t *testing.T) {
+		repo := seed(t)
+		var stored gormIdentity
+		if err := repo.DB().WithContext(tenant.WithSystemContext(context.Background())).
+			First(&stored, "id = ?", "shared-id").Error; err != nil {
+			t.Fatalf("read back: %v", err)
+		}
+		if stored.TenantID_ != "tenant-a" {
+			t.Fatalf("stored tenant = %q, want tenant-a", stored.TenantID_)
+		}
+	})
+
+	t.Run("get from another tenant finds nothing", func(t *testing.T) {
+		repo := seed(t)
+		_, err := repo.GetIdentity(tenantCtx("tenant-b"), core, "shared-id")
+		if !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("error = %v, want domain.ErrNotFound", err)
+		}
+		got, err := repo.GetIdentity(tenantCtx("tenant-a"), core, "shared-id")
+		if err != nil {
+			t.Fatalf("owning tenant: %v", err)
+		}
+		if got.(*identity.Identity).State != "active" {
+			t.Errorf("State = %q, want active", got.(*identity.Identity).State)
+		}
+	})
+
+	t.Run("find from another tenant finds nothing", func(t *testing.T) {
+		repo := seed(t)
+		_, err := repo.FindIdentity(tenantCtx("tenant-b"), core, map[string]any{"id": "shared-id"})
+		if !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("error = %v, want domain.ErrNotFound", err)
+		}
+	})
+
+	t.Run("list from another tenant is empty", func(t *testing.T) {
+		repo := seed(t)
+		got, err := repo.ListIdentities(tenantCtx("tenant-b"), core, 1, 10)
+		if err != nil {
+			t.Fatalf("list: %v", err)
+		}
+		if len(got) != 0 {
+			t.Fatalf("tenant-b listed %d of tenant-a's identities", len(got))
+		}
+	})
+
+	t.Run("delete from another tenant leaves the row", func(t *testing.T) {
+		repo := seed(t)
+		if err := repo.DeleteIdentity(tenantCtx("tenant-b"), core, "shared-id"); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+		if _, err := repo.GetIdentity(tenantCtx("tenant-a"), core, "shared-id"); err != nil {
+			t.Fatalf("tenant-b's delete removed tenant-a's identity: %v", err)
+		}
+	})
 }
 
 // TestAuditQueryIsTenantScoped covers a silent cross-tenant read.

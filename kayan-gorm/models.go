@@ -185,6 +185,25 @@ func fromCoreIdentity(i *identity.Identity) *gormIdentity {
 	}
 }
 
+// copyInto writes the stored identity into the core type. The tenant is
+// dropped: identity.Identity has no field for it.
+func (i *gormIdentity) copyInto(core *identity.Identity) {
+	*core = identity.Identity{
+		ID:          i.ID,
+		Traits:      i.Traits,
+		Roles:       i.Roles,
+		Permissions: i.Permissions,
+		CreatedAt:   i.CreatedAt,
+		UpdatedAt:   i.UpdatedAt,
+		DeletedAt:   i.DeletedAt,
+		State:       i.State,
+		MFAEnabled:  i.MFAEnabled,
+		MFASecret:   i.MFASecret,
+		Verified:    i.Verified,
+		VerifiedAt:  i.VerifiedAt,
+	}
+}
+
 type gormCredential struct {
 	ID         string `gorm:"primaryKey"`
 	TenantID_  string `gorm:"column:tenant_id;index;not null;default:''"`
