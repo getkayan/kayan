@@ -450,7 +450,7 @@ func TestSQLite_RBAC(t *testing.T) {
 // --- ReBAC Repository ---
 
 func TestSQLite_ReBAC(t *testing.T) {
-	db := setupSQLiteDB(t)
+	db := declareSingleTenant(t, setupSQLiteDB(t))
 	rebacRepo := NewReBACRepository(db)
 	if err := rebacRepo.AutoMigrate(); err != nil {
 		t.Fatalf("migrate ReBAC: %v", err)

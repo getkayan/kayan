@@ -148,6 +148,7 @@ func TestMigrationsMatchTheModels(t *testing.T) {
 	for _, table := range []string{
 		"identities", "credentials", "sessions", "auth_tokens",
 		"mfa_enrollments", "mfa_challenges", "mfa_recovery_codes", "devices",
+		"relation_tuples",
 	} {
 		t.Run(table, func(t *testing.T) {
 			sqlColumns := columnSet(t, fromSQL, table)

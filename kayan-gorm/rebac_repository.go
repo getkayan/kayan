@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/getkayan/kayan/core/rebac"
+	"github.com/getkayan/kayan/core/tenant"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -27,12 +28,11 @@ func (r *ReBACRepository) AutoMigrate() error {
 
 // WriteTuple creates or updates a relationship tuple.
 func (r *ReBACRepository) WriteTuple(ctx context.Context, tuple rebac.Tuple) error {
-	id := generateTupleID(tuple)
-	gt := fromCoreRelationTuple(tuple, id)
+	gt := fromCoreRelationTuple(tuple, generateTupleID(tenant.IDFromContext(ctx), tuple))
 
-	// Use upsert to handle duplicates gracefully
+	// Rewriting an existing tuple is a no-op.
 	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "id"}},
+		Columns:   tupleUniqueColumns,
 		DoNothing: true,
 	}).Create(gt).Error
 }
@@ -45,11 +45,10 @@ func (r *ReBACRepository) WriteTuples(ctx context.Context, tuples []rebac.Tuple)
 
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, tuple := range tuples {
-			id := generateTupleID(tuple)
-			gt := fromCoreRelationTuple(tuple, id)
+			gt := fromCoreRelationTuple(tuple, generateTupleID(tenant.IDFromContext(ctx), tuple))
 
 			if err := tx.Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "id"}},
+				Columns:   tupleUniqueColumns,
 				DoNothing: true,
 			}).Create(gt).Error; err != nil {
 				return err
@@ -61,8 +60,7 @@ func (r *ReBACRepository) WriteTuples(ctx context.Context, tuples []rebac.Tuple)
 
 // DeleteTuple removes a specific relationship tuple.
 func (r *ReBACRepository) DeleteTuple(ctx context.Context, tuple rebac.Tuple) error {
-	id := generateTupleID(tuple)
-	return r.db.WithContext(ctx).Delete(&gormRelationTuple{}, "id = ?", id).Error
+	return r.db.WithContext(ctx).Where(tupleMatch(tuple)).Delete(&gormRelationTuple{}).Error
 }
 
 // DeleteTuples removes all tuples matching the filter.
@@ -92,10 +90,8 @@ func (r *ReBACRepository) ReadTuples(ctx context.Context, filter rebac.TupleFilt
 
 // TupleExists checks if a specific tuple exists.
 func (r *ReBACRepository) TupleExists(ctx context.Context, tuple rebac.Tuple) (bool, error) {
-	id := generateTupleID(tuple)
-
 	var count int64
-	if err := r.db.WithContext(ctx).Model(&gormRelationTuple{}).Where("id = ?", id).Count(&count).Error; err != nil {
+	if err := r.db.WithContext(ctx).Model(&gormRelationTuple{}).Where(tupleMatch(tuple)).Count(&count).Error; err != nil {
 		return false, err
 	}
 

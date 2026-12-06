@@ -270,6 +270,31 @@ func TestPostgresRowLevelSecurity(t *testing.T) {
 		}
 	})
 
+	t.Run("relation tuples are isolated and idempotent", func(t *testing.T) {
+		rebacRepo := NewReBACRepository(app)
+		for _, c := range []context.Context{ctxA, ctxA, ctxB} {
+			if err := rebacRepo.WriteTuple(c, bobViewsDoc); err != nil {
+				t.Fatalf("WriteTuple: %v", err)
+			}
+		}
+		var n int64
+		if err := app.WithContext(tenant.WithSystemContext(ctx)).Model(&gormRelationTuple{}).Count(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		if n != 2 {
+			t.Fatalf("stored %d tuples, want one per tenant", n)
+		}
+		if err := rebacRepo.DeleteTuple(ctxB, bobViewsDoc); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := rebacRepo.TupleExists(ctxA, bobViewsDoc); err != nil || !ok {
+			t.Fatalf("tenant-a's grant after tenant-b revoked its own: exists=%v err=%v", ok, err)
+		}
+		if ok, err := rebacRepo.TupleExists(ctxB, bobViewsDoc); err != nil || ok {
+			t.Fatalf("tenant-b's grant after revoking it: exists=%v err=%v", ok, err)
+		}
+	})
+
 	t.Run("a superuser is refused", func(t *testing.T) {
 		var super bool
 		if err := admin.Raw("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").Scan(&super).Error; err != nil {

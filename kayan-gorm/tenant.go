@@ -41,6 +41,7 @@ func builtinScopedModels() []any {
 		&gormIdentity{}, &gormCredential{}, &gormSession{}, &gormAuthToken{},
 		&gormAuditEvent{}, &gormDevice{}, &gormEnrollment{}, &gormChallenge{},
 		&gormRecoveryCode{}, &RoleAssignment{}, &RoleDefinition{}, &gormSSOSession{},
+		&gormRelationTuple{},
 	}
 }
 

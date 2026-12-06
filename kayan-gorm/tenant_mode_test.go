@@ -77,7 +77,7 @@ func TestUndeclaredTenancyIsRefused(t *testing.T) {
 
 	t.Run("unscoped tables are unaffected", func(t *testing.T) {
 		db, _ := migratedRepo(t)
-		var rows []gormRelationTuple
+		var rows []gormAppSession
 		if err := db.Find(&rows).Error; err != nil {
 			t.Fatalf("error = %v", err)
 		}

@@ -16,7 +16,7 @@ import (
 var rowLevelSecurityTables = []string{
 	"identities", "credentials", "sessions", "auth_tokens", "audit_events",
 	"mfa_enrollments", "mfa_challenges", "mfa_recovery_codes", "devices",
-	"role_assignments", "role_definitions", "sso_sessions",
+	"role_assignments", "role_definitions", "sso_sessions", "relation_tuples",
 }
 
 // Errors reported by row-level security.
