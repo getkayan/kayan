@@ -51,6 +51,29 @@ func Migrations(dialect string) (fs.FS, error) {
 	return sub, nil
 }
 
+// RowLevelSecurityMigrations returns the optional PostgreSQL migration that
+// enforces tenant isolation inside the database, for use with
+// [EnableRowLevelSecurity].
+//
+// It is a separate sequence, not part of [Migrations]: a deployment opts in.
+// Give it its own migrations table so the two sequences do not collide --
+// golang-migrate's x-migrations-table parameter, for example:
+//
+//	files, _ := gormstore.RowLevelSecurityMigrations()
+//	source, _ := iofs.New(files, ".")
+//	m, _ := migrate.NewWithSourceInstance("iofs", source,
+//	    databaseURL+"&x-migrations-table=kayan_rls_migrations")
+//	err := m.Up()
+//
+// Apply it after the main sequence, as the role that owns the tables.
+func RowLevelSecurityMigrations() (fs.FS, error) {
+	sub, err := fs.Sub(migrationFiles, "migrations/postgres-rls")
+	if err != nil {
+		return nil, fmt.Errorf("gormstore: read row-level security migrations: %w", err)
+	}
+	return sub, nil
+}
+
 // MigrationNames lists the migration files for a dialect, in the order they
 // must be applied.
 //

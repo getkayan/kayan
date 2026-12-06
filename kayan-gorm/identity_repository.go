@@ -100,20 +100,27 @@ func (r *IdentityRepository) ListIdentities(ctx context.Context, factory func() 
 		return results, nil
 	}
 
-	// We need to query and scan into a slice
-	// This is tricky with GORM and generics, so we use raw approach
-	rows, err := r.db.WithContext(ctx).Model(factory()).Offset(offset).Limit(limit).Rows()
+	// A caller-defined model is scanned row by row. The rows are read after
+	// GORM's callbacks return, so under row-level security they must come
+	// from a transaction the tenant was set in.
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		rows, err := tx.Model(factory()).Offset(offset).Limit(limit).Rows()
+		if err != nil {
+			return err
+		}
+		defer func() { _ = rows.Close() }()
+
+		for rows.Next() {
+			ident := factory()
+			if err := tx.ScanRows(rows, ident); err != nil {
+				return err
+			}
+			results = append(results, ident)
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		return nil, storageError("list identities", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	for rows.Next() {
-		ident := factory()
-		if err := r.db.WithContext(ctx).ScanRows(rows, ident); err != nil {
-			return nil, storageError("scan identity", err)
-		}
-		results = append(results, ident)
 	}
 	return results, nil
 }

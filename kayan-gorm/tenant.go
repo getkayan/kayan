@@ -47,6 +47,7 @@ func builtinScopedModels() []any {
 // isolation holds the state shared by one database's callbacks.
 type isolation struct {
 	mode   atomic.Int32 // a Tenancy
+	rls    atomic.Bool  // EnableRowLevelSecurity installed its callbacks
 	mu     sync.RWMutex
 	tables map[string]struct{} // lower-case names of tenant-scoped tables
 }
