@@ -513,25 +513,63 @@ caller that a record with that ID exists.
 
 ## GORM enforcement
 
+Every database Kayan's GORM repositories use must declare its tenancy before
+they touch a tenant-scoped table. A multi-tenant deployment:
+
 ```go
 db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 if err != nil {
     return err
 }
 
-if err := gormstore.RegisterTenantIsolation(db); err != nil {
+// Pass your own tenant.Scoped models so they are recognised by table name too.
+if err := gormstore.RegisterTenantIsolation(db, &MyUser{}); err != nil {
     return err
 }
 ```
 
-One call at startup. After it:
+A single-tenant one:
 
-- reads, updates, and deletes on scoped models gain a tenant predicate;
-- inserts are stamped with the ambient tenant;
-- a query with no tenant in the context fails rather than running unscoped.
+```go
+if err := gormstore.RegisterSingleTenant(db); err != nil {
+    return err
+}
+```
 
-Only models implementing `tenant.Scoped` are affected, so tables with no tenant
-dimension are untouched.
+Until one of the two is called, repository statements on scoped tables fail
+with `ErrTenantIsolationNotRegistered`. A forgotten registration used to mean
+no isolation and no error -- indistinguishable from isolation that works until
+a second tenant's rows come back. Declaring the other mode afterwards fails
+with `ErrTenancyConflict`. Under `RegisterSingleTenant`, a tenant in the
+context is an error (`ErrTenantInSingleTenantDB`): a single-tenant database
+serving tenant-scoped requests would mix them in one table. `NewStorage`
+takes the same choice as `StorageOptions{Tenancy: gormstore.MultiTenant}`.
+
+Under `RegisterTenantIsolation`, for statements on a tenant-scoped table:
+
+- reads, updates, and deletes gain a tenant predicate -- whether the table is
+  reached through a model or by name with `db.Table("identities")`;
+- inserts are stamped with the ambient tenant, and updates cannot change
+  `tenant_id`;
+- a statement with no tenant in the context fails rather than running
+  unscoped;
+- an upsert (`db.Save` of an existing ID, or `clause.OnConflict`) cannot
+  overwrite a row owned by another tenant; it fails with
+  `tenant.ErrCrossTenant`. On PostgreSQL and SQLite this is atomic. On MySQL
+  the primary key's owner is checked first, which leaves a race with a
+  concurrent insert, and unique keys on scoped tables must include
+  `tenant_id`;
+- raw SQL (`Raw`, `Exec`), string joins, and subqueries that name a scoped
+  table are refused with `ErrUnscopableQuery`, because no predicate can be
+  injected into them safely. Run them under `tenant.WithSystemContext` and
+  scope them by hand;
+- a model that maps to a scoped table without implementing `tenant.Scoped`
+  fails with `ErrUnscopedModel`;
+- an insert under `tenant.WithSystemContext` must set `tenant_id` itself.
+
+Kayan's own models, including the core `identity.Identity` (stored through an
+internal scoped model), are always covered. Tables with no tenant dimension
+are untouched.
 
 ### Why a callback and not a predicate per method
 
@@ -586,12 +624,45 @@ func TestScopedQueryWithoutTenantFails(t *testing.T) {
 Assert both. A test asserting only `err != nil` can pass for an unrelated
 reason, and this repository has had several tests that did.
 
+### Database-enforced isolation (PostgreSQL)
+
+The callbacks protect statements that pass through GORM. SQL from another
+client, a migration tool, or `psql` does not. On PostgreSQL, row-level
+security adds a second layer in the database itself:
+
+```go
+// 1. Apply gormstore.RowLevelSecurityMigrations() after the main sequence,
+//    as the table owner, with its own migrations table.
+// 2. Connect as a role that is neither a superuser nor BYPASSRLS.
+if err := gormstore.RegisterTenantIsolation(db); err != nil {
+    return err
+}
+if err := gormstore.EnableRowLevelSecurity(ctx, db); err != nil {
+    return err // refuses to start if it cannot verify the policy
+}
+```
+
+Each statement then runs in a transaction that first sets `kayan.tenant_id`
+(or `kayan.system` for a system context) with `set_config(..., true)`, local
+to that transaction, so nothing leaks to the next user of a pooled connection.
+A session that sets neither sees no rows.
+
+What it costs: a statement outside a transaction becomes four round trips;
+group hot paths in `db.Transaction` to pay that once. `Row` and `Rows` must run
+inside a transaction. The policy defends against a missing predicate, not SQL
+injection, which can set `kayan.system` itself.
+
+`EnableRowLevelSecurity` fails with `ErrRowLevelSecurityUnavailable` on another
+dialect, for a superuser or `BYPASSRLS` role (both exempt from every policy),
+or when any covered table lacks the forced policy. The OIDC and SCIM GORM
+stores are not covered yet.
+
 ---
 
 ## Isolation models
 
 Row-level isolation — a `tenant_id` column on shared tables — is the default and
-what `RegisterTenantIsolation` implements. It is the cheapest to operate: one
+what `RegisterTenantIsolation` implements, optionally backed by PostgreSQL row-level security. It is the cheapest to operate: one
 schema, one connection pool, one migration to run, and adding a tenant is an
 insert.
 

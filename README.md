@@ -68,6 +68,11 @@ host application.
 >   over-returning rows, because a value filter needs a multi-valued storage
 >   mapping it does not have.
 >
+> - **Tenant isolation** (`kayan-gorm`) — the GORM stores in
+>   `kayan-oidc-provider` and `kayan-scim` are not tenant-scoped, and are not
+>   covered by the row-level security policy. On MySQL the upsert ownership
+>   check is not atomic with the write.
+>
 > Per-capability maturity is tracked in
 > [docs/reference/capabilities.md](./docs/reference/capabilities.md).
 >
@@ -291,8 +296,10 @@ signature verification and structural signature-wrapping defense, SCIM 2.0
 with PATCH and a filter grammar.
 
 **Multi-tenancy** (`core/tenant`) — eight resolution strategies, with
-isolation enforced at the storage layer. A scoped query with no tenant in
-context is an error, never an unscoped read. Tenant and global rate/concurrency
+isolation enforced at the storage layer, and optionally by PostgreSQL
+row-level security. A scoped query with no tenant in context is an error, never
+an unscoped read; a database must declare single- or multi-tenant before Kayan
+touches it. Tenant and global rate/concurrency
 governance prevents one customer from consuming all admitted shared work.
 
 **Operations** — audit, consent, compliance, telemetry, health checks.
