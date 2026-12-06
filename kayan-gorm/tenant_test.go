@@ -40,7 +40,7 @@ func newTenantDB(t *testing.T) *gorm.DB {
 	if err := db.AutoMigrate(&scopedRecord{}, &unscopedRecord{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	if err := RegisterTenantIsolation(db); err != nil {
+	if err := RegisterTenantIsolation(db, &scopedRecord{}); err != nil {
 		t.Fatalf("register isolation: %v", err)
 	}
 	return db
