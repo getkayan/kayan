@@ -47,7 +47,10 @@ func scopeGroups(ctx context.Context, db *gorm.DB) *gorm.DB {
 // scopeUsers confines a user statement to the caller's tenant, or refuses it
 // when the model has no tenant to confine by.
 func (r *ScimRepository) scopeUsers(ctx context.Context) (*gorm.DB, error) {
-	db := r.db.WithContext(ctx)
+	return r.scopeUsersOn(ctx, r.db.WithContext(ctx))
+}
+
+func (r *ScimRepository) scopeUsersOn(ctx context.Context, db *gorm.DB) (*gorm.DB, error) {
 	column, _, err := r.userTenantField()
 	if err != nil {
 		return nil, err
@@ -184,13 +187,35 @@ func (r *ScimRepository) DeleteScimUser(ctx context.Context, id string) error {
 	return db.Delete(model, "id = ?", id).Error
 }
 
-func (r *ScimRepository) ListScimUsers(ctx context.Context, filter string, startIndex, count int) ([]*scim.User, int, error) {
-	m := r.mapper.ToModelPlaceholder()
+func (r *ScimRepository) ListScimUsers(ctx context.Context, filter string, startIndex, count int) (users []*scim.User, total int, err error) {
+	err = r.readUsers(ctx, func(db *gorm.DB) error {
+		users, total, err = r.listUsers(db, filter, startIndex, count)
+		return err
+	})
+	return users, total, err
+}
 
-	db, err := r.scopeUsers(ctx)
-	if err != nil {
-		return nil, 0, err
+// readUsers runs a user listing inside one transaction.
+//
+// The listings read through Rows, and under kayan-gorm's row-level security
+// the tenant is set per transaction: Rows outside one is refused, because the
+// rows are read after the statement's own transaction would have to end.
+// The count and the page also come from one snapshot this way.
+func (r *ScimRepository) readUsers(ctx context.Context, fn func(db *gorm.DB) error) error {
+	if _, err := r.scopeUsers(ctx); err != nil {
+		return err
 	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		db, err := r.scopeUsersOn(ctx, tx)
+		if err != nil {
+			return err
+		}
+		return fn(db)
+	})
+}
+
+func (r *ScimRepository) listUsers(db *gorm.DB, filter string, startIndex, count int) ([]*scim.User, int, error) {
+	m := r.mapper.ToModelPlaceholder()
 	query := db.Model(m)
 	if filter != "" {
 		expr, err := scim.ParseFilter(filter)

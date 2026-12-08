@@ -19,13 +19,16 @@ var _ scim.SortableScimStorage = (*ScimRepository)(nil)
 func (r *ScimRepository) SupportsSorting() bool { return true }
 
 // ListScimUsersSorted lists users ordered by opts.SortBy.
-func (r *ScimRepository) ListScimUsersSorted(ctx context.Context, opts scim.ListOptions) ([]*scim.User, int, error) {
-	model := r.mapper.ToModelPlaceholder()
+func (r *ScimRepository) ListScimUsersSorted(ctx context.Context, opts scim.ListOptions) (users []*scim.User, total int, err error) {
+	err = r.readUsers(ctx, func(db *gorm.DB) error {
+		users, total, err = r.listUsersSorted(db, opts)
+		return err
+	})
+	return users, total, err
+}
 
-	db, err := r.scopeUsers(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
+func (r *ScimRepository) listUsersSorted(db *gorm.DB, opts scim.ListOptions) ([]*scim.User, int, error) {
+	model := r.mapper.ToModelPlaceholder()
 	query, err := r.applyListFilter(db.Model(model), opts.Filter, r.columnForPath)
 	if err != nil {
 		return nil, 0, err
