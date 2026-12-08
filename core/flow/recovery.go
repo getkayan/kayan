@@ -81,7 +81,7 @@ func NewRecoveryManager(repo IdentityRepository, store domain.TokenStore, hasher
 func (m *RecoveryManager) Initiate(ctx context.Context, identifier string) (*domain.AuthToken, error) {
 	// Rate limit check
 	if m.rateLimiter != nil {
-		allowed, _, err := m.rateLimiter.Allow(ctx, "recovery:initiate:"+identifier, m.rateLimit, m.rateWindow)
+		allowed, _, err := m.rateLimiter.Allow(ctx, tenantKey(ctx, "recovery:initiate:"+identifier), m.rateLimit, m.rateWindow)
 		if err != nil {
 			return nil, fmt.Errorf("recovery: rate limiter error: %w", err)
 		}
@@ -127,7 +127,7 @@ func (m *RecoveryManager) Initiate(ctx context.Context, identifier string) (*dom
 func (m *RecoveryManager) ResetPassword(ctx context.Context, tokenStr string, newPassword string) error {
 	// Rate limit check
 	if m.rateLimiter != nil {
-		allowed, _, err := m.rateLimiter.Allow(ctx, "recovery:reset:"+tokenStr, m.rateLimit, m.rateWindow)
+		allowed, _, err := m.rateLimiter.Allow(ctx, tenantKey(ctx, "recovery:reset:"+tokenStr), m.rateLimit, m.rateWindow)
 		if err != nil {
 			return fmt.Errorf("recovery: rate limiter error: %w", err)
 		}

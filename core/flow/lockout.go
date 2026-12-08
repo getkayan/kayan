@@ -134,7 +134,7 @@ func (s *LockoutStrategy) getKey(ctx context.Context, identifier string) string 
 	if keyFunc != nil {
 		return keyFunc(ctx, identifier)
 	}
-	return identifier
+	return tenantKey(ctx, identifier)
 }
 
 // checkLocked reports whether the account is locked, returning the configured

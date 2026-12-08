@@ -59,7 +59,7 @@ type RateLimitConfig struct {
 	Window time.Duration
 
 	// KeyFunc extracts the rate limit key from the identifier.
-	// If nil, the identifier itself is used as the key.
+	// If nil, the identifier is used, confined to the tenant in the context.
 	// Receives context for access to request metadata.
 	KeyFunc func(ctx context.Context, identifier string) string
 
@@ -126,7 +126,7 @@ func (s *RateLimitStrategy) checkRateLimit(ctx context.Context, identifier strin
 	}
 
 	// Determine key
-	key := identifier
+	key := tenantKey(ctx, identifier)
 	if s.config.KeyFunc != nil {
 		key = s.config.KeyFunc(ctx, identifier)
 	}
