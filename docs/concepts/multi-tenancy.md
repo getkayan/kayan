@@ -675,6 +675,21 @@ tenants, since they remove only rows nobody can use.
 Rows written before this change carry an empty tenant, so in a multi-tenant
 deployment existing clients must be re-registered under their tenant.
 
+The schema ships as versioned migrations, `oauthstore.Migrations(dialect)`, a
+sequence separate from kayan-gorm's: give it its own migrations table. For
+database-enforced isolation, also apply `oauthstore.RowLevelSecurityMigrations()`
+and name its tables when enabling row-level security, so startup verifies
+their policies along with kayan-gorm's:
+
+```go
+err := gormstore.EnableRowLevelSecurity(ctx, db, oauthstore.RowLevelSecurityTables()...)
+```
+
+The policies read the variables kayan-gorm sets, so they work only on a
+database where `EnableRowLevelSecurity` is on. The expiry purges and the
+user-code collision check run under a system context, because they span
+tenants by design and the policy would otherwise confine them.
+
 ### SCIM storage
 
 `kayan-scim/gormstore` follows the same rule. Groups are the store's own table

@@ -40,6 +40,13 @@ func scoped(ctx context.Context, db *gorm.DB) *gorm.DB {
 	return db.Where("tenant_id = ?", tenant.IDFromContext(ctx))
 }
 
+// global runs a statement that spans tenants by design. It is a system
+// context rather than a missing predicate, so row-level security, which would
+// otherwise confine it to the caller's tenant, lets it through too.
+func global(ctx context.Context, db *gorm.DB) *gorm.DB {
+	return db.WithContext(tenant.WithSystemContext(ctx))
+}
+
 // OAuth2Repository handles OAuth2 client, auth code, and refresh token persistence.
 type OAuth2Repository struct {
 	db *gorm.DB
@@ -144,7 +151,7 @@ func (r *OAuth2Repository) RevokeFamily(ctx context.Context, familyID string) er
 // ones retained for replay detection. It spans every tenant; see the package
 // documentation.
 func (r *OAuth2Repository) DeleteExpiredRefreshTokens(ctx context.Context, olderThan time.Time) (int64, error) {
-	res := r.db.WithContext(ctx).Delete(&gormRefreshToken{}, "expires_at < ?", olderThan)
+	res := global(ctx, r.db).Delete(&gormRefreshToken{}, "expires_at < ?", olderThan)
 	return res.RowsAffected, res.Error
 }
 

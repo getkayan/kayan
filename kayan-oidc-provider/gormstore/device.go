@@ -96,8 +96,10 @@ func toCoreDevice(g *gormDeviceAuthorization) *oauth2.DeviceAuthorization {
 func (r *OAuth2Repository) SaveDeviceAuthorization(ctx context.Context, a *oauth2.DeviceAuthorization, now time.Time) error {
 	db := r.db.WithContext(ctx)
 
+	// User codes are unique across tenants, so both the purge of an expired
+	// holder and the collision check below look across tenants.
 	// An expired authorization must not hold its code hostage.
-	if err := db.Where("user_code = ? AND expires_at <= ?", a.UserCode, now).
+	if err := global(ctx, r.db).Where("user_code = ? AND expires_at <= ?", a.UserCode, now).
 		Delete(&gormDeviceAuthorization{}).Error; err != nil {
 		return err
 	}
@@ -107,7 +109,7 @@ func (r *OAuth2Repository) SaveDeviceAuthorization(ctx context.Context, a *oauth
 		// report its violation differently, so it is recognised by looking
 		// rather than by parsing the error.
 		var count int64
-		if lookErr := db.Model(&gormDeviceAuthorization{}).
+		if lookErr := global(ctx, r.db).Model(&gormDeviceAuthorization{}).
 			Where("user_code = ?", a.UserCode).Count(&count).Error; lookErr == nil && count > 0 {
 			return oauth2.ErrUserCodeCollision
 		}
@@ -239,5 +241,5 @@ func (r *OAuth2Repository) ConsumeDeviceAuthorization(ctx context.Context, devic
 
 // DeleteExpiredDeviceAuthorizations implements [oauth2.DeviceAuthorizationStore].
 func (r *OAuth2Repository) DeleteExpiredDeviceAuthorizations(ctx context.Context, now time.Time) error {
-	return r.db.WithContext(ctx).Where("expires_at <= ?", now).Delete(&gormDeviceAuthorization{}).Error
+	return global(ctx, r.db).Where("expires_at <= ?", now).Delete(&gormDeviceAuthorization{}).Error
 }
