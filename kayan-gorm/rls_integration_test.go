@@ -317,9 +317,23 @@ func TestPostgresRowLevelSecurity(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer admin.Exec("ALTER TABLE " + rlsSchema + ".devices FORCE ROW LEVEL SECURITY")
-		err := verifyRowLevelSecurity(ctx, app)
+		err := verifyRowLevelSecurity(ctx, app, rowLevelSecurityTables)
 		if !errors.Is(err, ErrRowLevelSecurityUnavailable) || !strings.Contains(err.Error(), "devices") {
 			t.Fatalf("error = %v, want ErrRowLevelSecurityUnavailable naming devices", err)
+		}
+	})
+
+	// A store outside this module names its tables so startup checks them
+	// too. One without a policy must be refused, not skipped.
+	t.Run("an additional table without a policy is refused", func(t *testing.T) {
+		if err := admin.Exec("CREATE TABLE " + rlsSchema + ".other_store (id text, tenant_id text)").Error; err != nil {
+			t.Fatal(err)
+		}
+		defer admin.Exec("DROP TABLE " + rlsSchema + ".other_store")
+		covered := append(append([]string(nil), rowLevelSecurityTables...), "other_store")
+		err := verifyRowLevelSecurity(ctx, app, covered)
+		if !errors.Is(err, ErrRowLevelSecurityUnavailable) || !strings.Contains(err.Error(), "other_store") {
+			t.Fatalf("error = %v, want ErrRowLevelSecurityUnavailable naming other_store", err)
 		}
 	})
 }

@@ -55,7 +55,17 @@ var (
 // statement, COMMIT -- four round trips instead of one. Group hot paths in
 // db.Transaction to pay the extra two once. db.Row and db.Rows outside a
 // transaction fail with [ErrRowLevelSecurityNeedsTransaction].
-func EnableRowLevelSecurity(ctx context.Context, db *gorm.DB) error {
+//
+// alsoCovered names further tables whose policies the startup check must
+// find, for stores outside this module that ship their own row-level security
+// migration on the same database and rely on the variables set here:
+//
+//	err := gormstore.EnableRowLevelSecurity(ctx, db,
+//	    append(oauthstore.RowLevelSecurityTables(), scimstore.RowLevelSecurityTables()...)...)
+//
+// A table they cover that is not named here is not verified: a dropped
+// policy on it would go unnoticed.
+func EnableRowLevelSecurity(ctx context.Context, db *gorm.DB, alsoCovered ...string) error {
 	if db.Dialector.Name() != "postgres" {
 		return fmt.Errorf("%w: dialect %q is not PostgreSQL", ErrRowLevelSecurityUnavailable, db.Dialector.Name())
 	}
@@ -66,7 +76,8 @@ func EnableRowLevelSecurity(ctx context.Context, db *gorm.DB) error {
 	if Tenancy(iso.mode.Load()) != MultiTenant {
 		return fmt.Errorf("%w: call RegisterTenantIsolation first", ErrRowLevelSecurityUnavailable)
 	}
-	if err := verifyRowLevelSecurity(ctx, db); err != nil {
+	tables := append(append([]string(nil), rowLevelSecurityTables...), alsoCovered...)
+	if err := verifyRowLevelSecurity(ctx, db, tables); err != nil {
 		return err
 	}
 	if !iso.rls.CompareAndSwap(false, true) {
@@ -105,14 +116,14 @@ func EnableRowLevelSecurity(ctx context.Context, db *gorm.DB) error {
 
 // verifyRowLevelSecurity checks that the policy is in place and that the
 // connecting role is subject to it.
-func verifyRowLevelSecurity(ctx context.Context, db *gorm.DB) error {
+func verifyRowLevelSecurity(ctx context.Context, db *gorm.DB, covered []string) error {
 	// Raw(...).Scan reads through Rows, which row-level security requires to
 	// run in a transaction once it is enabled.
 	return db.Session(&gorm.Session{NewDB: true, Context: tenant.WithSystemContext(ctx)}).
-		Transaction(func(conn *gorm.DB) error { return verifyRowLevelSecurityIn(conn) })
+		Transaction(func(conn *gorm.DB) error { return verifyRowLevelSecurityIn(conn, covered) })
 }
 
-func verifyRowLevelSecurityIn(conn *gorm.DB) error {
+func verifyRowLevelSecurityIn(conn *gorm.DB, covered []string) error {
 
 	var role struct {
 		Superuser bool
@@ -138,7 +149,7 @@ func verifyRowLevelSecurityIn(conn *gorm.DB) error {
 			    AND p.policyname = 'kayan_tenant_isolation') AS policies
 		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE n.nspname = current_schema() AND c.relkind = 'r' AND c.relname IN ?`,
-		rowLevelSecurityTables).Scan(&tables).Error; err != nil {
+		covered).Scan(&tables).Error; err != nil {
 		return fmt.Errorf("gormstore: inspect tables: %w", err)
 	}
 	seen := make(map[string]bool, len(tables))
@@ -149,7 +160,7 @@ func verifyRowLevelSecurityIn(conn *gorm.DB) error {
 			missing = append(missing, t.Name)
 		}
 	}
-	for _, name := range rowLevelSecurityTables {
+	for _, name := range covered {
 		if !seen[name] {
 			missing = append(missing, name)
 		}
