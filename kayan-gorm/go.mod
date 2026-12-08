@@ -3,8 +3,8 @@ module github.com/getkayan/kayan/kayan-gorm
 go 1.25.5
 
 require (
-	github.com/getkayan/kayan/core v0.3.0
-	github.com/getkayan/kayan/kayan-testing v0.3.0
+	github.com/getkayan/kayan/core v0.4.0
+	github.com/getkayan/kayan/kayan-testing v0.4.0
 	github.com/glebarez/go-sqlite v1.21.2
 	github.com/glebarez/sqlite v1.11.0
 	github.com/google/uuid v1.6.0
