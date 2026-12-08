@@ -82,7 +82,7 @@ func (iso *isolation) isScopedTable(table string) bool {
 // one.
 func (iso *isolation) mentionsScopedTable(sql string) (string, bool) {
 	words := strings.FieldsFunc(strings.ToLower(sql), func(r rune) bool {
-		return !(r == '_' || r == '$' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		return r != '_' && r != '$' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
 	})
 	iso.mu.RLock()
 	defer iso.mu.RUnlock()
@@ -854,7 +854,7 @@ func isDDL(sql string) bool {
 
 func containsWord(sql, word string) bool {
 	for _, w := range strings.FieldsFunc(strings.ToLower(sql), func(r rune) bool {
-		return !(r == '_' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		return r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
 	}) {
 		if w == word {
 			return true

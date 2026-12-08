@@ -74,22 +74,25 @@ type ownedValue struct {
 }
 
 func (v ownedValue) Build(builder clause.Builder) {
-	builder.WriteString("CASE WHEN ")
+	// clause.Builder writes into the statement's strings.Builder, which never
+	// fails.
+	write := func(s string) { _, _ = builder.WriteString(s) }
+	write("CASE WHEN ")
 	builder.WriteQuoted(clause.Column{Name: TenantColumn})
-	builder.WriteString(" = ")
+	write(" = ")
 	builder.AddVar(builder, v.owner)
-	builder.WriteString(" THEN ")
+	write(" THEN ")
 	if column, ok := v.value.(clause.Column); ok && column.Table == "excluded" {
 		column.Table = ""
-		builder.WriteString("VALUES(")
+		write("VALUES(")
 		builder.WriteQuoted(column)
-		builder.WriteByte(')')
+		write(")")
 	} else {
 		builder.AddVar(builder, v.value)
 	}
-	builder.WriteString(" ELSE ")
+	write(" ELSE ")
 	builder.WriteQuoted(clause.Column{Name: v.column.Name})
-	builder.WriteString(" END")
+	write(" END")
 }
 
 // guardMySQLUpsert prepares a MySQL upsert: an early refusal for the common
