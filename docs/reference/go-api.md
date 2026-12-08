@@ -8,7 +8,7 @@ to its canonical declaration and package documentation on pkg.go.dev. The linked
 guide beside each package explains lifecycle, security behavior, errors, and usage.
 Exported fields and interface methods are shown on the linked type declaration.
 
-**Coverage:** 32 packages, 2125 exported symbols.
+**Coverage:** 32 packages, 2126 exported symbols.
 
 ## Packages
 
@@ -1977,6 +1977,7 @@ Package kredis provides Redis-backed storage adapters for Kayan IAM.
 - [`type RedisSessionStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisSessionStore) - RedisSessionStore implements domain.SessionStorage using Redis.
 - [`method RedisSessionStore.CreateSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisSessionStore.CreateSession) - CreateSession stores a session in Redis as a hash with a refresh token mapping.
 - [`method RedisSessionStore.DeleteSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisSessionStore.DeleteSession) - DeleteSession removes a session and its refresh token mapping.
+- [`method RedisSessionStore.DeleteSessionsByIdentity`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisSessionStore.DeleteSessionsByIdentity) - DeleteSessionsByIdentity removes every session of an identity in the caller's tenant, so a password reset or an account takeover response can end the sessions an attacker holds.
 - [`method RedisSessionStore.GetSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisSessionStore.GetSession) - GetSession retrieves a session by its ID.
 - [`method RedisSessionStore.GetSessionByRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisSessionStore.GetSessionByRefreshToken) - GetSessionByRefreshToken looks up a session by its refresh token.
 - [`type RedisWebAuthnSessionStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-redis#RedisWebAuthnSessionStore) - RedisWebAuthnSessionStore implements flow.WebAuthnSessionStore using Redis.

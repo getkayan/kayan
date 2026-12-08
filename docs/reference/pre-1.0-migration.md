@@ -122,3 +122,7 @@ contract suite before deployment.
   OAuth client key is `(id, tenant_id)`; apply the versioned migrations rather
   than relying on `AutoMigrate`, which cannot change a key.
 - SCIM users in a multi-tenant deployment need `scim.MapperConfig.TenantField`.
+- `redisstore.RedisSessionStore` methods take a `context.Context` first, as
+  `domain.SessionStorage` requires. Its keys now include the tenant, so
+  sessions stored before upgrading are not found afterwards; the same holds for
+  `RedisSSOStore`.

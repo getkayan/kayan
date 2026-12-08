@@ -608,15 +608,19 @@ type RedisSessionStore struct {
 
 func NewRedisSessionStore(client *redis.Client, opts ...SessionStoreOption) *RedisSessionStore
 
-func (s *RedisSessionStore) CreateSession(sess *identity.Session) error
-func (s *RedisSessionStore) GetSession(id any) (*identity.Session, error)
-func (s *RedisSessionStore) GetSessionByRefreshToken(token string) (*identity.Session, error)
-func (s *RedisSessionStore) DeleteSession(id any) error
+func (s *RedisSessionStore) CreateSession(ctx context.Context, sess *identity.Session) error
+func (s *RedisSessionStore) GetSession(ctx context.Context, id any) (*identity.Session, error)
+func (s *RedisSessionStore) GetSessionByRefreshToken(ctx context.Context, token string) (*identity.Session, error)
+func (s *RedisSessionStore) DeleteSession(ctx context.Context, id any) error
+func (s *RedisSessionStore) DeleteSessionsByIdentity(ctx context.Context, identityID any) error
 ```
 
-Implements `domain.SessionStorage`. Sessions are stored as a Redis hash with a
-separate refresh-token mapping, so `GetSessionByRefreshToken` is a lookup rather
-than a scan.
+Implements `domain.SessionStorage` and `domain.BulkSessionStorage`. Sessions are
+stored as a Redis hash with a separate refresh-token mapping, so
+`GetSessionByRefreshToken` is a lookup rather than a scan, and a per-identity
+set, so `DeleteSessionsByIdentity` can end every session a user holds. Keys are
+partitioned by the tenant in the context: a session ID or refresh token issued
+in one tenant does not resolve in another.
 
 ```go
 type SessionStoreOption func(*RedisSessionStore)
@@ -628,9 +632,6 @@ func WithSessionTTL(ttl time.Duration) SessionStoreOption
 `WithSessionPrefix` sets the key prefix, which is how several applications share
 a Redis instance without colliding. `WithSessionTTL` sets the TTL for session
 keys, so Redis expires abandoned sessions rather than accumulating them.
-
-Note that these methods take no `context.Context`, matching the
-`domain.SessionStorage` interface they implement.
 
 ## RedisRateLimiter
 
