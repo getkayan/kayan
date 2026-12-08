@@ -113,8 +113,11 @@ type renamedDialector struct {
 
 func (d renamedDialector) Name() string { return d.name }
 
-// TestUpsertIsTenantGuardedWithoutConditionalUpdate covers the MySQL path:
-// ON DUPLICATE KEY UPDATE cannot take a WHERE, so ownership is checked first.
+// TestUpsertIsTenantGuardedWithoutConditionalUpdate covers the ownership
+// checks before and after the write that the MySQL path relies on, on SQLite
+// renamed as MySQL. The conditional assignments that close the race are
+// MySQL syntax and run only against real MySQL, in
+// TestMySQLUpsertRaceIntegration.
 func TestUpsertIsTenantGuardedWithoutConditionalUpdate(t *testing.T) {
 	runUpsertCases(t, func(t *testing.T) *gorm.DB {
 		t.Helper()

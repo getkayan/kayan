@@ -231,6 +231,7 @@ func (iso *isolation) Initialize(db *gorm.DB) error {
 			return fmt.Errorf("gormstore: register %s: %w", cb.name, err)
 		}
 	}
+	installMySQLUpsertGuard(db)
 	return nil
 }
 
@@ -553,6 +554,8 @@ func guardUpsert(db *gorm.DB, id string) {
 	}
 
 	switch db.Dialector.Name() {
+	case "mysql":
+		guardMySQLUpsert(db, id)
 	case "postgres", "sqlite":
 		column := clause.Column{Table: db.Statement.Table, Name: TenantColumn}
 		onConflict.Where.Exprs = append(onConflict.Where.Exprs, clause.Eq{Column: column, Value: id})
@@ -627,6 +630,10 @@ func refuseForeignKeys(db *gorm.DB, id string) error {
 // only way that happens is a conflict the guard refused to update.
 func checkUpsert(db *gorm.DB) {
 	if db.Statement == nil || db.Error != nil {
+		return
+	}
+	checkMySQLUpsert(db)
+	if db.Error != nil {
 		return
 	}
 	want, ok := db.Statement.Settings.Load(upsertGuardKey)

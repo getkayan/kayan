@@ -555,10 +555,13 @@ Under `RegisterTenantIsolation`, for statements on a tenant-scoped table:
   unscoped;
 - an upsert (`db.Save` of an existing ID, or `clause.OnConflict`) cannot
   overwrite a row owned by another tenant; it fails with
-  `tenant.ErrCrossTenant`. On PostgreSQL and SQLite this is atomic. On MySQL
-  the primary key's owner is checked first, which leaves a race with a
-  concurrent insert, and unique keys on scoped tables must include
-  `tenant_id`;
+  `tenant.ErrCrossTenant`. This is atomic on every dialect: PostgreSQL and
+  SQLite add `WHERE tenant_id = ?` to the conflict update, and on MySQL,
+  whose `ON DUPLICATE KEY UPDATE` takes no `WHERE`, each assignment is
+  conditional on the row's owner and ownership is re-checked after the
+  write. On MySQL a unique key other than the primary key must include
+  `tenant_id`, or a conflict on it with another tenant's row is left
+  untouched without an error;
 - raw SQL (`Raw`, `Exec`), string joins, and subqueries that name a scoped
   table are refused with `ErrUnscopableQuery`, because no predicate can be
   injected into them safely. Run them under `tenant.WithSystemContext` and
