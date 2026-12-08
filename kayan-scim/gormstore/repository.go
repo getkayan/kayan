@@ -7,14 +7,90 @@ package gormstore
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
+	"github.com/getkayan/kayan/core/tenant"
 	scim "github.com/getkayan/kayan/kayan-scim"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"gorm.io/gorm/schema"
 )
+
+// ErrTenantFieldUnmapped reports a user operation that carries a tenant
+// against a user model with no [scim.MapperConfig.TenantField]. Serving it
+// would answer from, and write into, every tenant's directory at once.
+var ErrTenantFieldUnmapped = errors.New("scim gormstore: request has a tenant but MapperConfig.TenantField is not set")
+
+// Tenancy
+//
+// Groups are this package's own model and always carry a tenant. Users carry
+// one when the deployment maps TenantField. Either way a row records the
+// tenant in the context that wrote it and every statement is confined to the
+// tenant in the context that runs it. A context with no tenant is a partition
+// of its own -- where a single-tenant deployment runs -- and shares no rows
+// with any tenant. tenant.WithSystemContext spans tenants.
+
+// scopeGroups confines a group statement to the caller's tenant.
+func scopeGroups(ctx context.Context, db *gorm.DB) *gorm.DB {
+	db = db.WithContext(ctx)
+	if tenant.IsSystemContext(ctx) {
+		return db
+	}
+	return db.Where("tenant_id = ?", tenant.IDFromContext(ctx))
+}
+
+// scopeUsers confines a user statement to the caller's tenant, or refuses it
+// when the model has no tenant to confine by.
+func (r *ScimRepository) scopeUsers(ctx context.Context) (*gorm.DB, error) {
+	db := r.db.WithContext(ctx)
+	column, _, err := r.userTenantField()
+	if err != nil {
+		return nil, err
+	}
+	if column == "" {
+		if !tenant.IsSystemContext(ctx) && tenant.IDFromContext(ctx) != "" {
+			return nil, ErrTenantFieldUnmapped
+		}
+		return db, nil
+	}
+	if tenant.IsSystemContext(ctx) {
+		return db, nil
+	}
+	return db.Where(clause.Eq{Column: clause.Column{Name: column}, Value: tenant.IDFromContext(ctx)}), nil
+}
+
+// stampUser writes the caller's tenant into model's tenant field, when the
+// deployment mapped one.
+func (r *ScimRepository) stampUser(ctx context.Context, model any) error {
+	column, field, err := r.userTenantField()
+	if err != nil || column == "" {
+		return err
+	}
+	return field.Set(ctx, reflect.ValueOf(model), tenant.IDFromContext(ctx))
+}
+
+// userTenantField resolves TenantField through GORM's own naming, so the
+// column matches what AutoMigrate created.
+func (r *ScimRepository) userTenantField() (string, *schema.Field, error) {
+	name := r.mapper.Config().TenantField
+	if name == "" {
+		return "", nil, nil
+	}
+	stmt := &gorm.Statement{DB: r.db}
+	if err := stmt.Parse(r.mapper.ToModelPlaceholder()); err != nil {
+		return "", nil, fmt.Errorf("scim gormstore: parse user model: %w", err)
+	}
+	field := stmt.Schema.LookUpField(name)
+	if field == nil || field.DBName == "" {
+		return "", nil, fmt.Errorf("scim gormstore: TenantField %q is not a column of the user model", name)
+	}
+	return field.DBName, field, nil
+}
 
 type ScimRepository struct {
 	db     *gorm.DB
@@ -31,6 +107,12 @@ func NewScimRepository(db *gorm.DB, mapper *scim.Mapper) *ScimRepository {
 func (r *ScimRepository) CreateScimUser(ctx context.Context, user *scim.User) error {
 	model, err := r.mapper.ToModel(user)
 	if err != nil {
+		return err
+	}
+	if _, err := r.scopeUsers(ctx); err != nil {
+		return err
+	}
+	if err := r.stampUser(ctx, model); err != nil {
 		return err
 	}
 	if err := r.db.WithContext(ctx).Create(model).Error; err != nil {
@@ -60,30 +142,56 @@ func (r *ScimRepository) FindScimUserByUserName(ctx context.Context, userName st
 		return nil, scim.NewError("500", "internal", "userName mapping missing")
 	}
 
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
 	model := r.mapper.ToModelPlaceholder()
-	if err := r.db.WithContext(ctx).Where(fmt.Sprintf("%s = ?", structField), userName).First(model).Error; err != nil {
+	if err := db.Where(fmt.Sprintf("%s = ?", structField), userName).First(model).Error; err != nil {
 		return nil, scim.ErrNotFound
 	}
 	return r.mapper.FromModel(model)
 }
 
+// UpdateScimUser writes every mapped field of an existing user.
+//
+// It is an UPDATE confined to the caller's tenant, not Save. Save falls back
+// to an upsert on the primary key when the UPDATE matches nothing, so a write
+// naming another tenant's user ID replaced that user and moved it into the
+// caller's tenant. The manager reads the user first, so an ID outside the
+// tenant never gets this far through it.
 func (r *ScimRepository) UpdateScimUser(ctx context.Context, user *scim.User) error {
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return err
+	}
 	model, err := r.mapper.ToModel(user)
 	if err != nil {
 		return err
 	}
-	return r.db.WithContext(ctx).Save(model).Error
+	if err := r.stampUser(ctx, model); err != nil {
+		return err
+	}
+	return db.Model(model).Where("id = ?", user.ID).Select("*").Updates(model).Error
 }
 
 func (r *ScimRepository) DeleteScimUser(ctx context.Context, id string) error {
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return err
+	}
 	model := r.mapper.ToModelPlaceholder() // Should yield an empty model
-	return r.db.WithContext(ctx).Delete(model, "id = ?", id).Error
+	return db.Delete(model, "id = ?", id).Error
 }
 
 func (r *ScimRepository) ListScimUsers(ctx context.Context, filter string, startIndex, count int) ([]*scim.User, int, error) {
 	m := r.mapper.ToModelPlaceholder()
 
-	query := r.db.WithContext(ctx).Model(m)
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	query := db.Model(m)
 	if filter != "" {
 		expr, err := scim.ParseFilter(filter)
 		if err != nil {
@@ -141,6 +249,7 @@ func (r *ScimRepository) CreateScimGroup(ctx context.Context, group *scim.Group)
 
 	g := &gormGroup{
 		ID:          group.ID,
+		TenantID:    tenant.IDFromContext(ctx),
 		DisplayName: group.DisplayName,
 		Version:     1,
 	}
@@ -149,7 +258,7 @@ func (r *ScimRepository) CreateScimGroup(ctx context.Context, group *scim.Group)
 
 func (r *ScimRepository) GetScimGroup(ctx context.Context, id string) (*scim.Group, error) {
 	var g gormGroup
-	if err := r.db.WithContext(ctx).First(&g, "id = ?", id).Error; err != nil {
+	if err := scopeGroups(ctx, r.db).First(&g, "id = ?", id).Error; err != nil {
 		return nil, scim.ErrNotFound
 	}
 	res := &scim.Group{
@@ -164,7 +273,7 @@ func (r *ScimRepository) UpdateScimGroup(ctx context.Context, group *scim.Group)
 	// The version advances on an unconditional write too. A client that read
 	// the group, then had it changed underneath by this path, must not find
 	// its stale ETag still matching.
-	result := r.db.WithContext(ctx).Model(&gormGroup{}).Where("id = ?", group.ID).
+	result := scopeGroups(ctx, r.db).Model(&gormGroup{}).Where("id = ?", group.ID).
 		Updates(map[string]any{
 			"display_name": group.DisplayName,
 			"version":      gorm.Expr("version + 1"),
@@ -179,11 +288,11 @@ func (r *ScimRepository) UpdateScimGroup(ctx context.Context, group *scim.Group)
 }
 
 func (r *ScimRepository) DeleteScimGroup(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Delete(&gormGroup{}, "id = ?", id).Error
+	return scopeGroups(ctx, r.db).Delete(&gormGroup{}, "id = ?", id).Error
 }
 
 func (r *ScimRepository) ListScimGroups(ctx context.Context, filter string, startIndex, count int) ([]*scim.Group, int, error) {
-	query := r.db.WithContext(ctx).Model(&gormGroup{})
+	query := scopeGroups(ctx, r.db).Model(&gormGroup{})
 	if filter != "" {
 		expr, err := scim.ParseFilter(filter)
 		if err != nil {
@@ -220,8 +329,12 @@ func (r *ScimRepository) ListScimGroups(ctx context.Context, filter string, star
 }
 
 func (r *ScimRepository) getIdentityModel(ctx context.Context, id string) (any, error) {
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
 	model := r.mapper.ToModelPlaceholder()
-	if err := r.db.WithContext(ctx).First(model, "id = ?", id).Error; err != nil {
+	if err := db.First(model, "id = ?", id).Error; err != nil {
 		return nil, err
 	}
 	return model, nil
@@ -229,8 +342,11 @@ func (r *ScimRepository) getIdentityModel(ctx context.Context, id string) (any, 
 
 // gormGroup is the persisted form of a SCIM group.
 type gormGroup struct {
-	ID          string `gorm:"primaryKey"`
-	DisplayName string `gorm:"uniqueIndex"`
+	ID string `gorm:"primaryKey"`
+	// TenantID owns the group. Display names are unique per tenant, so one
+	// tenant naming a group "Admins" neither blocks nor reveals another's.
+	TenantID    string `gorm:"uniqueIndex:idx_scim_groups_tenant_display_name,priority:1"`
+	DisplayName string `gorm:"uniqueIndex:idx_scim_groups_tenant_display_name,priority:2"`
 	// CreatedAt and UpdatedAt back meta.created and meta.lastModified. GORM
 	// maintains both by name. A provisioning connector compares lastModified
 	// to decide what changed since its last sync, so without them every cycle

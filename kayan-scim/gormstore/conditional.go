@@ -50,7 +50,14 @@ func (r *ScimRepository) UpdateScimUserIfMatch(ctx context.Context, user *scim.U
 		return err
 	}
 
-	query := r.db.WithContext(ctx).Model(model).Where("id = ?", user.ID)
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return err
+	}
+	if err := r.stampUser(ctx, model); err != nil {
+		return err
+	}
+	query := db.Model(model).Where("id = ?", user.ID)
 	query, err = whereVersionMatches(query, column, ifMatch)
 	if err != nil {
 		return err
@@ -76,9 +83,13 @@ func (r *ScimRepository) DeleteScimUserIfMatch(ctx context.Context, id, ifMatch 
 		return scim.ErrConditionalUnsupported
 	}
 
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return err
+	}
 	model := r.mapper.ToModelPlaceholder()
-	query := r.db.WithContext(ctx).Model(model).Where("id = ?", id)
-	query, err := whereVersionMatches(query, column, ifMatch)
+	query := db.Model(model).Where("id = ?", id)
+	query, err = whereVersionMatches(query, column, ifMatch)
 	if err != nil {
 		return err
 	}
@@ -99,7 +110,7 @@ func (r *ScimRepository) DeleteScimUserIfMatch(ctx context.Context, id, ifMatch 
 // The increment is part of the same statement. A separate read-modify-write on
 // the counter would reintroduce exactly the race the counter exists to close.
 func (r *ScimRepository) UpdateScimGroupIfMatch(ctx context.Context, group *scim.Group, ifMatch string) error {
-	query := r.db.WithContext(ctx).Model(&gormGroup{}).Where("id = ?", group.ID)
+	query := scopeGroups(ctx, r.db).Model(&gormGroup{}).Where("id = ?", group.ID)
 	query, err := whereVersionMatches(query, "version", ifMatch)
 	if err != nil {
 		return err
@@ -120,7 +131,7 @@ func (r *ScimRepository) UpdateScimGroupIfMatch(ctx context.Context, group *scim
 
 // DeleteScimGroupIfMatch removes a group only on a version match.
 func (r *ScimRepository) DeleteScimGroupIfMatch(ctx context.Context, id, ifMatch string) error {
-	query := r.db.WithContext(ctx).Model(&gormGroup{}).Where("id = ?", id)
+	query := scopeGroups(ctx, r.db).Model(&gormGroup{}).Where("id = ?", id)
 	query, err := whereVersionMatches(query, "version", ifMatch)
 	if err != nil {
 		return err

@@ -675,6 +675,25 @@ tenants, since they remove only rows nobody can use.
 Rows written before this change carry an empty tenant, so in a multi-tenant
 deployment existing clients must be re-registered under their tenant.
 
+### SCIM storage
+
+`kayan-scim/gormstore` follows the same rule. Groups are the store's own table
+and always record their tenant; display names are unique per tenant. Users are
+your struct, so the store needs to be told where their tenant lives:
+
+```go
+mapper := scim.NewMapper(func() any { return &User{} }, scim.MapperConfig{
+    FieldMappings: map[string]string{"userName": "Email"},
+    TenantField:   "TenantID", // a struct field, resolved to its column
+})
+```
+
+With `TenantField` set, users are stamped and confined exactly like groups.
+Without it, a user operation whose context carries a tenant fails with
+`gormstore.ErrTenantFieldUnmapped`: the store cannot tell one tenant's users
+from another's, and answering would hand each tenant every directory. A
+context with no tenant works either way.
+
 ---
 
 ## Isolation models

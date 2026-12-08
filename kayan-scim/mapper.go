@@ -47,6 +47,16 @@ type MapperConfig struct {
 	// without this the member is omitted. Guessing would put an address in the
 	// response that resolves nowhere.
 	ResourceBaseURL string
+
+	// TenantField names the struct field on the caller's model that holds
+	// the owning tenant, for example "TenantID".
+	//
+	// A storage adapter stamps the tenant in the request context into it on
+	// write and confines every read to it. Without it an adapter has no way
+	// to tell one tenant's users from another's, so the GORM adapter refuses
+	// user operations that carry a tenant rather than serve every tenant's
+	// directory to each of them. A single-tenant deployment leaves it empty.
+	TenantField string
 }
 
 func NewMapper(factory func() any, config MapperConfig) *Mapper {
