@@ -68,10 +68,11 @@ host application.
 >   over-returning rows, because a value filter needs a multi-valued storage
 >   mapping it does not have.
 >
-> - **Tenant isolation** (`kayan-gorm`) — the GORM stores in
->   `kayan-oidc-provider` and `kayan-scim` are not tenant-scoped, and are not
->   covered by the row-level security policy. On MySQL the upsert ownership
->   check is not atomic with the write.
+> - **Tenant isolation** (`kayan-gorm`) — the GORM store in `kayan-scim` is
+>   not tenant-scoped. Neither it nor the `kayan-oidc-provider` store is
+>   covered by the row-level security policy, and neither has versioned
+>   migrations. On MySQL the upsert ownership check is not atomic with the
+>   write.
 >
 > Per-capability maturity is tracked in
 > [docs/reference/capabilities.md](./docs/reference/capabilities.md).

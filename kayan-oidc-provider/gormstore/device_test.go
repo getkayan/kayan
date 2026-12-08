@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/getkayan/kayan/core/tenant"
 	"github.com/getkayan/kayan/kayan-oidc-provider/oauth2"
 )
 
@@ -33,7 +34,7 @@ func pendingDevice(code, user string) *oauth2.DeviceAuthorization {
 // ACR, and AMR live -- the fields this adapter dropped from AuthCode once
 // already. So the round trip is spelled out.
 func TestDeviceAuthorizationRoundTripsEveryField(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 
 	want := pendingDevice("dc", "BBBBBBBB")
@@ -64,7 +65,7 @@ func TestDeviceAuthorizationRoundTripsEveryField(t *testing.T) {
 }
 
 func TestGormUserCodeCollision(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 	if err := repo.SaveDeviceAuthorization(ctx, pendingDevice("dc1", "BBBBBBBB"), deviceNow); err != nil {
 		t.Fatal(err)
@@ -79,7 +80,7 @@ func TestGormUserCodeCollision(t *testing.T) {
 }
 
 func TestGormVerificationIsScopedAndGuarded(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 	_ = repo.SaveDeviceAuthorization(ctx, pendingDevice("dc", "BBBBBBBB"), deviceNow)
 
@@ -110,7 +111,7 @@ func TestGormVerificationIsScopedAndGuarded(t *testing.T) {
 }
 
 func TestGormPollingIsClientBoundAndPersistsSlowDown(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 	_ = repo.SaveDeviceAuthorization(ctx, pendingDevice("dc", "BBBBBBBB"), deviceNow)
 
@@ -134,7 +135,7 @@ func TestGormPollingIsClientBoundAndPersistsSlowDown(t *testing.T) {
 }
 
 func TestGormConsumeIsSingleUseAndApprovedOnly(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 	_ = repo.SaveDeviceAuthorization(ctx, pendingDevice("dc", "BBBBBBBB"), deviceNow)
 
@@ -161,7 +162,7 @@ func (c *fixedClock) Now() time.Time { return c.now }
 
 // TestDeviceFlowEndToEndOnGorm runs the provider against this adapter.
 func TestDeviceFlowEndToEndOnGorm(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 	if err := repo.CreateClient(ctx, &oauth2.Client{
 		ID: "tv", TokenEndpointAuthMethod: oauth2.AuthMethodNone,
@@ -220,7 +221,7 @@ func TestDeviceFlowEndToEndOnGorm(t *testing.T) {
 // the read and the delete in Consume both require approval. Each guard is
 // pinned here on its own, so removing one is not hidden by the other.
 func TestGormGuardsHoldIndividually(t *testing.T) {
-	ctx := context.Background()
+	ctx := tenant.WithTenantID(context.Background(), "t1")
 	repo := setupRepo(t)
 	_ = repo.SaveDeviceAuthorization(ctx, pendingDevice("dc", "BBBBBBBB"), deviceNow)
 	_, _ = repo.BeginDeviceVerification(ctx, "BBBBBBBB", "t1", "h", "alice", deviceNow)

@@ -172,10 +172,9 @@ func (r *OAuth2Repository) CompleteDeviceAuthorization(ctx context.Context, hand
 // poll that changed it first means this one arrived inside the interval, and
 // it is answered slow_down.
 func (r *OAuth2Repository) PollDeviceAuthorization(ctx context.Context, deviceCode, clientID string, now time.Time) (*oauth2.DeviceAuthorization, bool, error) {
-	db := r.db.WithContext(ctx)
 
 	var row gormDeviceAuthorization
-	err := db.Where("device_code = ? AND client_id = ?", deviceCode, clientID).First(&row).Error
+	err := scoped(ctx, r.db).Where("device_code = ? AND client_id = ?", deviceCode, clientID).First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, false, oauth2.ErrDeviceAuthorizationNotFound
 	}
@@ -190,7 +189,7 @@ func (r *OAuth2Repository) PollDeviceAuthorization(ctx context.Context, deviceCo
 		interval += oauth2.DeviceSlowDownIncrement
 	}
 
-	res := db.Model(&gormDeviceAuthorization{}).
+	res := scoped(ctx, r.db).Model(&gormDeviceAuthorization{}).
 		Where("device_code = ? AND client_id = ? AND last_polled_at = ? AND poll_interval = ?",
 			deviceCode, clientID, row.LastPolledAt, row.Interval).
 		Updates(map[string]any{"last_polled_at": now, "poll_interval": interval})
@@ -205,11 +204,10 @@ func (r *OAuth2Repository) PollDeviceAuthorization(ctx context.Context, deviceCo
 
 // ConsumeDeviceAuthorization implements [oauth2.DeviceAuthorizationStore].
 func (r *OAuth2Repository) ConsumeDeviceAuthorization(ctx context.Context, deviceCode, clientID string, now time.Time) (*oauth2.DeviceAuthorization, error) {
-	db := r.db.WithContext(ctx)
 	approved := string(oauth2.DeviceAuthorizationApproved)
 
 	var row gormDeviceAuthorization
-	err := db.Where("device_code = ? AND client_id = ? AND status = ? AND expires_at > ?",
+	err := scoped(ctx, r.db).Where("device_code = ? AND client_id = ? AND status = ? AND expires_at > ?",
 		deviceCode, clientID, approved, now).First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, oauth2.ErrDeviceAuthorizationNotFound
@@ -220,7 +218,7 @@ func (r *OAuth2Repository) ConsumeDeviceAuthorization(ctx context.Context, devic
 
 	// The delete restates the read's conditions; only one of two concurrent
 	// redemptions removes the row.
-	res := db.Where("device_code = ? AND client_id = ? AND status = ?", deviceCode, clientID, approved).
+	res := scoped(ctx, r.db).Where("device_code = ? AND client_id = ? AND status = ?", deviceCode, clientID, approved).
 		Delete(&gormDeviceAuthorization{})
 	if res.Error != nil {
 		return nil, res.Error

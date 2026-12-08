@@ -3,15 +3,42 @@
 //
 // It is one implementation of the oauth2 storage interfaces. Any other backend
 // satisfies the same interfaces and drops in without changes elsewhere.
+//
+// # Tenancy
+//
+// Every row records the tenant in the context that wrote it, and every lookup
+// is confined to the tenant in the context that asks. A client registered in
+// one tenant is unknown in another, and a code or refresh token issued in one
+// tenant cannot be redeemed at another's token endpoint -- where it would mint
+// a token naming an identity that tenant never authenticated.
+//
+// A context with no tenant is a partition of its own, which is what a
+// single-tenant deployment uses; it never sees a tenant's rows, and no tenant
+// sees its rows. [tenant.WithSystemContext] spans every tenant.
+//
+// Purging expired rows is deliberately not confined: it removes only what no
+// tenant can use, and a cleanup job should not have to iterate tenants to do
+// it.
 package gormstore
 
 import (
 	"context"
 	"time"
 
+	"github.com/getkayan/kayan/core/tenant"
 	"github.com/getkayan/kayan/kayan-oidc-provider/oauth2"
 	"gorm.io/gorm"
 )
+
+// scoped confines a statement to the caller's tenant. See the package
+// documentation for why an empty tenant is a partition and not an error.
+func scoped(ctx context.Context, db *gorm.DB) *gorm.DB {
+	db = db.WithContext(ctx)
+	if tenant.IsSystemContext(ctx) {
+		return db
+	}
+	return db.Where("tenant_id = ?", tenant.IDFromContext(ctx))
+}
 
 // OAuth2Repository handles OAuth2 client, auth code, and refresh token persistence.
 type OAuth2Repository struct {
@@ -25,7 +52,7 @@ func NewOAuth2Repository(db *gorm.DB) *OAuth2Repository {
 
 func (r *OAuth2Repository) GetClient(ctx context.Context, id string) (*oauth2.Client, error) {
 	var gc gormClient
-	if err := r.db.WithContext(ctx).First(&gc, "id = ?", id).Error; err != nil {
+	if err := scoped(ctx, r.db).First(&gc, "id = ?", id).Error; err != nil {
 		return nil, err
 	}
 	return toCoreClient(&gc), nil
@@ -33,45 +60,55 @@ func (r *OAuth2Repository) GetClient(ctx context.Context, id string) (*oauth2.Cl
 
 func (r *OAuth2Repository) CreateClient(ctx context.Context, client *oauth2.Client) error {
 	gc := fromCoreClient(client)
+	gc.TenantID = tenant.IDFromContext(ctx)
 	return r.db.WithContext(ctx).Create(gc).Error
 }
 
 func (r *OAuth2Repository) DeleteClient(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Delete(&gormClient{}, "id = ?", id).Error
+	return scoped(ctx, r.db).Delete(&gormClient{}, "id = ?", id).Error
 }
 
+// SaveAuthCode stores a newly issued code.
+//
+// It inserts rather than upserts. Save would overwrite an existing row with
+// the same code -- including another tenant's -- where a collision between
+// two freshly minted codes ought to be an error.
 func (r *OAuth2Repository) SaveAuthCode(ctx context.Context, code *oauth2.AuthCode) error {
 	gc := fromCoreAuthCode(code)
-	return r.db.WithContext(ctx).Save(gc).Error
+	gc.TenantID = tenant.IDFromContext(ctx)
+	return r.db.WithContext(ctx).Create(gc).Error
 }
 
 func (r *OAuth2Repository) GetAuthCode(ctx context.Context, code string) (*oauth2.AuthCode, error) {
 	var gc gormAuthCode
-	if err := r.db.WithContext(ctx).First(&gc, "code = ?", code).Error; err != nil {
+	if err := scoped(ctx, r.db).First(&gc, "code = ?", code).Error; err != nil {
 		return nil, err
 	}
 	return toCoreAuthCode(&gc), nil
 }
 
 func (r *OAuth2Repository) DeleteAuthCode(ctx context.Context, code string) error {
-	return r.db.WithContext(ctx).Delete(&gormAuthCode{}, "code = ?", code).Error
+	return scoped(ctx, r.db).Delete(&gormAuthCode{}, "code = ?", code).Error
 }
 
+// SaveRefreshToken stores a newly issued token. It inserts rather than
+// upserts, for the reason given on SaveAuthCode.
 func (r *OAuth2Repository) SaveRefreshToken(ctx context.Context, token *oauth2.RefreshToken) error {
 	gr := fromCoreRefreshToken(token)
-	return r.db.WithContext(ctx).Save(gr).Error
+	gr.TenantID = tenant.IDFromContext(ctx)
+	return r.db.WithContext(ctx).Create(gr).Error
 }
 
 func (r *OAuth2Repository) GetRefreshToken(ctx context.Context, token string) (*oauth2.RefreshToken, error) {
 	var gr gormRefreshToken
-	if err := r.db.WithContext(ctx).First(&gr, "token = ?", token).Error; err != nil {
+	if err := scoped(ctx, r.db).First(&gr, "token = ?", token).Error; err != nil {
 		return nil, err
 	}
 	return toCoreRefreshToken(&gr), nil
 }
 
 func (r *OAuth2Repository) DeleteRefreshToken(ctx context.Context, token string) error {
-	return r.db.WithContext(ctx).Delete(&gormRefreshToken{}, "token = ?", token).Error
+	return scoped(ctx, r.db).Delete(&gormRefreshToken{}, "token = ?", token).Error
 }
 
 // MarkRefreshTokenUsed implements [oauth2.RefreshTokenFamilyStore].
@@ -80,7 +117,7 @@ func (r *OAuth2Repository) DeleteRefreshToken(ctx context.Context, token string)
 // detectable — deleting it would make a stolen token indistinguishable from an
 // unknown one.
 func (r *OAuth2Repository) MarkRefreshTokenUsed(ctx context.Context, token string, usedAt time.Time) error {
-	res := r.db.WithContext(ctx).
+	res := scoped(ctx, r.db).
 		Model(&gormRefreshToken{}).
 		Where("token = ? AND used_at IS NULL", token).
 		Update("used_at", usedAt)
@@ -100,11 +137,12 @@ func (r *OAuth2Repository) RevokeFamily(ctx context.Context, familyID string) er
 	if familyID == "" {
 		return nil
 	}
-	return r.db.WithContext(ctx).Delete(&gormRefreshToken{}, "family_id = ?", familyID).Error
+	return scoped(ctx, r.db).Delete(&gormRefreshToken{}, "family_id = ?", familyID).Error
 }
 
 // DeleteExpiredRefreshTokens removes tokens past their expiry, including spent
-// ones retained for replay detection.
+// ones retained for replay detection. It spans every tenant; see the package
+// documentation.
 func (r *OAuth2Repository) DeleteExpiredRefreshTokens(ctx context.Context, olderThan time.Time) (int64, error) {
 	res := r.db.WithContext(ctx).Delete(&gormRefreshToken{}, "expires_at < ?", olderThan)
 	return res.RowsAffected, res.Error
@@ -113,11 +151,13 @@ func (r *OAuth2Repository) DeleteExpiredRefreshTokens(ctx context.Context, older
 // Compile-time proof that this repository supports reuse detection.
 var _ oauth2.RefreshTokenFamilyStore = (*OAuth2Repository)(nil)
 
-// ListClients returns all registered OAuth2 clients.
-// Implements the oidc.ClientLister interface for backchannel logout support.
+// ListClients returns the OAuth2 clients registered in the caller's tenant.
+// Implements the oidc.ClientLister interface for backchannel logout support:
+// a logout in one tenant notifies that tenant's relying parties, not every
+// tenant's.
 func (r *OAuth2Repository) ListClients(ctx context.Context) ([]*oauth2.Client, error) {
 	var clients []gormClient
-	if err := r.db.WithContext(ctx).Find(&clients).Error; err != nil {
+	if err := scoped(ctx, r.db).Find(&clients).Error; err != nil {
 		return nil, err
 	}
 	result := make([]*oauth2.Client, len(clients))
@@ -129,6 +169,9 @@ func (r *OAuth2Repository) ListClients(ctx context.Context) ([]*oauth2.Client, e
 
 type gormClient struct {
 	ID string `gorm:"primaryKey"`
+	// TenantID is part of the key, so two tenants can each register a client
+	// called "web" without one learning that the other exists.
+	TenantID string `gorm:"primaryKey"`
 	// SecretHash stores the hashed client secret. The plaintext secret is
 	// never persisted, so a database disclosure does not hand over every
 	// client credential.
@@ -189,6 +232,7 @@ func fromCoreClient(c *oauth2.Client) *gormClient {
 
 type gormAuthCode struct {
 	Code                string `gorm:"primaryKey"`
+	TenantID            string `gorm:"index"`
 	ClientID            string `gorm:"index"`
 	IdentityID          string `gorm:"index"`
 	RedirectURI         string
@@ -256,6 +300,7 @@ func fromCoreAuthCode(c *oauth2.AuthCode) *gormAuthCode {
 
 type gormRefreshToken struct {
 	Token      string    `gorm:"primaryKey"`
+	TenantID   string    `gorm:"index"`
 	ClientID   string    `gorm:"index"`
 	IdentityID string    `gorm:"index"`
 	Scopes     []string  `gorm:"type:text;serializer:json"`

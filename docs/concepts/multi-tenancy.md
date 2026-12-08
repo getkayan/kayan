@@ -657,6 +657,24 @@ dialect, for a superuser or `BYPASSRLS` role (both exempt from every policy),
 or when any covered table lacks the forced policy. The OIDC and SCIM GORM
 stores are not covered yet.
 
+### OAuth 2.0 and OIDC storage
+
+The `kayan-oidc-provider/gormstore` repository scopes itself, with or without
+`RegisterTenantIsolation`. Each client, authorization code, refresh token, and
+device authorization records the tenant in the context that wrote it, and each
+lookup is confined to the tenant in the context that asks. A code issued after
+a sign-in in one tenant is unknown at another tenant's token endpoint, and two
+tenants can each register a client with the same ID.
+
+A context with no tenant is a partition of its own rather than an error, which
+is what a single-tenant deployment runs in; it shares no rows with any tenant.
+`tenant.WithSystemContext` spans tenants. The expiry purges
+(`DeleteExpiredRefreshTokens`, `DeleteExpiredDeviceAuthorizations`) always span
+tenants, since they remove only rows nobody can use.
+
+Rows written before this change carry an empty tenant, so in a multi-tenant
+deployment existing clients must be re-registered under their tenant.
+
 ---
 
 ## Isolation models
