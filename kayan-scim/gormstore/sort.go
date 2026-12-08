@@ -22,8 +22,11 @@ func (r *ScimRepository) SupportsSorting() bool { return true }
 func (r *ScimRepository) ListScimUsersSorted(ctx context.Context, opts scim.ListOptions) ([]*scim.User, int, error) {
 	model := r.mapper.ToModelPlaceholder()
 
-	query := r.db.WithContext(ctx).Model(model)
-	query, err := r.applyListFilter(query, opts.Filter, r.columnForPath)
+	db, err := r.scopeUsers(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	query, err := r.applyListFilter(db.Model(model), opts.Filter, r.columnForPath)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -64,7 +67,7 @@ func (r *ScimRepository) ListScimUsersSorted(ctx context.Context, opts scim.List
 
 // ListScimGroupsSorted lists groups ordered by opts.SortBy.
 func (r *ScimRepository) ListScimGroupsSorted(ctx context.Context, opts scim.ListOptions) ([]*scim.Group, int, error) {
-	query := r.db.WithContext(ctx).Model(&gormGroup{})
+	query := scopeGroups(ctx, r.db).Model(&gormGroup{})
 	query, err := r.applyListFilter(query, opts.Filter, groupColumnForPath)
 	if err != nil {
 		return nil, 0, err

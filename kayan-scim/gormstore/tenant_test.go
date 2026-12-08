@@ -110,6 +110,11 @@ func TestScimUsersAreTenantScoped(t *testing.T) {
 		if err != nil || total != 0 || len(users) != 0 {
 			t.Fatalf("tenant-b listed %d of %d users (err %v), want none", len(users), total, err)
 		}
+		// The sorted listing is a separate query path; it was missed once.
+		users, total, err = repo.ListScimUsersSorted(scimTenantB, scim.ListOptions{StartIndex: 1, Count: 10, SortBy: "userName"})
+		if err != nil || total != 0 || len(users) != 0 {
+			t.Fatalf("tenant-b listed %d of %d users sorted (err %v), want none", len(users), total, err)
+		}
 	})
 
 	// Save fell back to an upsert on the primary key, so an update naming
@@ -150,6 +155,10 @@ func TestUnmappedTenantFieldIsRefused(t *testing.T) {
 		"get":    func() error { _, err := repo.GetScimUser(scimTenantA, "u-1"); return err },
 		"find":   func() error { _, err := repo.FindScimUserByUserName(scimTenantA, "a@a.test"); return err },
 		"list":   func() error { _, _, err := repo.ListScimUsers(scimTenantA, "", 1, 10); return err },
+		"sorted": func() error {
+			_, _, err := repo.ListScimUsersSorted(scimTenantA, scim.ListOptions{StartIndex: 1, Count: 10, SortBy: "userName"})
+			return err
+		},
 		"update": func() error { return repo.UpdateScimUser(scimTenantA, scimUser("u-1", "a@a.test")) },
 		"delete": func() error { return repo.DeleteScimUser(scimTenantA, "u-1") },
 	}
@@ -196,6 +205,10 @@ func TestScimGroupsAreTenantScoped(t *testing.T) {
 		groups, total, err := repo.ListScimGroups(scimTenantB, "", 1, 10)
 		if err != nil || total != 0 || len(groups) != 0 {
 			t.Fatalf("tenant-b listed %d of %d groups (err %v), want none", len(groups), total, err)
+		}
+		groups, total, err = repo.ListScimGroupsSorted(scimTenantB, scim.ListOptions{StartIndex: 1, Count: 10, SortBy: "displayName"})
+		if err != nil || total != 0 || len(groups) != 0 {
+			t.Fatalf("tenant-b listed %d of %d groups sorted (err %v), want none", len(groups), total, err)
 		}
 	})
 
