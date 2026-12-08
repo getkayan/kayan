@@ -15,7 +15,7 @@ import (
 // resolved through the mapper and never interpolated, so a filter cannot reach
 // the SQL grammar.
 func applyFilter(db *gorm.DB, expr scim.FilterExpr, columnFor func(scim.Path) (string, error)) (*gorm.DB, error) {
-	clause, args, err := buildClause(expr, columnFor)
+	clause, args, err := buildClause(expr, columnFor, quoterFor(db))
 	if err != nil {
 		return nil, err
 	}
@@ -26,38 +26,38 @@ func applyFilter(db *gorm.DB, expr scim.FilterExpr, columnFor func(scim.Path) (s
 }
 
 // buildClause renders one expression to a SQL fragment and its arguments.
-func buildClause(expr scim.FilterExpr, columnFor func(scim.Path) (string, error)) (string, []any, error) {
+func buildClause(expr scim.FilterExpr, columnFor func(scim.Path) (string, error), quote func(string) string) (string, []any, error) {
 	switch e := expr.(type) {
 	case scim.ValuePath:
 		return "", nil, fmt.Errorf("%w: value-path filters require a multi-valued storage mapping", scim.ErrFilterUnsupported)
 
 	case scim.Comparison:
-		return comparisonClause(e, columnFor)
+		return comparisonClause(e, columnFor, quote)
 
 	case scim.And:
-		left, leftArgs, err := buildClause(e.Left, columnFor)
+		left, leftArgs, err := buildClause(e.Left, columnFor, quote)
 		if err != nil {
 			return "", nil, err
 		}
-		right, rightArgs, err := buildClause(e.Right, columnFor)
+		right, rightArgs, err := buildClause(e.Right, columnFor, quote)
 		if err != nil {
 			return "", nil, err
 		}
 		return "(" + left + " AND " + right + ")", append(leftArgs, rightArgs...), nil
 
 	case scim.Or:
-		left, leftArgs, err := buildClause(e.Left, columnFor)
+		left, leftArgs, err := buildClause(e.Left, columnFor, quote)
 		if err != nil {
 			return "", nil, err
 		}
-		right, rightArgs, err := buildClause(e.Right, columnFor)
+		right, rightArgs, err := buildClause(e.Right, columnFor, quote)
 		if err != nil {
 			return "", nil, err
 		}
 		return "(" + left + " OR " + right + ")", append(leftArgs, rightArgs...), nil
 
 	case scim.Not:
-		inner, args, err := buildClause(e.Expr, columnFor)
+		inner, args, err := buildClause(e.Expr, columnFor, quote)
 		if err != nil {
 			return "", nil, err
 		}
@@ -69,7 +69,7 @@ func buildClause(expr scim.FilterExpr, columnFor func(scim.Path) (string, error)
 	}
 }
 
-func comparisonClause(c scim.Comparison, columnFor func(scim.Path) (string, error)) (string, []any, error) {
+func comparisonClause(c scim.Comparison, columnFor func(scim.Path) (string, error), quote func(string) string) (string, []any, error) {
 	// A value filter selects within a multi-valued attribute, which a
 	// relational adapter cannot express against a scalar column.
 	if c.Path.Filter != nil {
@@ -84,7 +84,7 @@ func comparisonClause(c scim.Comparison, columnFor func(scim.Path) (string, erro
 
 	// The column comes from the mapper, never from the request, so quoting it
 	// is safe. Values are always bound.
-	quoted := quoteIdentifier(column)
+	quoted := quote(column)
 
 	switch c.Operator {
 	case scim.OpPresent:
@@ -135,11 +135,16 @@ func likeEscape(value any) string {
 	return s
 }
 
-// quoteIdentifier wraps a column name in double quotes, doubling any it
-// contains.
+// quoterFor quotes an identifier the way the connected database expects.
 //
-// Column names come from the mapper rather than from the request, so this is
-// belt and braces against a future path that forgets that.
-func quoteIdentifier(name string) string {
-	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+// Double quotes are the SQL standard, but MySQL without ANSI_QUOTES reads
+// "email" as a string literal. Every filter then compared a constant: eq
+// and co matched nothing, while ne and pr matched every row -- a narrowing
+// filter that returned the whole directory.
+func quoterFor(db *gorm.DB) func(string) string {
+	return func(name string) string {
+		var b strings.Builder
+		db.Dialector.QuoteTo(&b, name)
+		return b.String()
+	}
 }
