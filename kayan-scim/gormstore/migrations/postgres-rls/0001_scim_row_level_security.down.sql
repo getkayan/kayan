@@ -1,0 +1,3 @@
+DROP POLICY IF EXISTS kayan_tenant_isolation ON scim_groups;
+ALTER TABLE scim_groups NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE scim_groups DISABLE ROW LEVEL SECURITY;

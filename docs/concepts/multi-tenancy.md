@@ -709,6 +709,19 @@ Without it, a user operation whose context carries a tenant fails with
 from another's, and answering would hand each tenant every directory. A
 context with no tenant works either way.
 
+The group table ships as versioned migrations, `scimstore.Migrations(dialect)`,
+in a sequence of its own; your user table keeps whatever migration it has. The
+optional `scimstore.RowLevelSecurityMigrations()` puts the shared policy on
+`scim_groups`; name it when enabling row-level security:
+
+```go
+tables := append(oauthstore.RowLevelSecurityTables(), scimstore.RowLevelSecurityTables()...)
+err := gormstore.EnableRowLevelSecurity(ctx, db, tables...)
+```
+
+Your user table needs the same policy. If it is kayan-gorm's `identities`
+table, kayan-gorm's migration already covers it.
+
 ---
 
 ## Isolation models
