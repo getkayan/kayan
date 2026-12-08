@@ -46,16 +46,25 @@ observability.
 ## Multi-tenancy
 
 Tenant isolation in `kayan-gorm` covers identities, credentials, sessions,
-auth tokens, audit events, devices, MFA enrolments, role assignments, and SSO
-sessions. Isolation is applied by GORM callbacks, so it must be installed with
-`gormstore.RegisterTenantIsolation(db)`; without that call the callbacks are
-absent and queries run unscoped.
+auth tokens, audit events, devices, MFA enrolments, roles, SSO sessions, and
+ReBAC tuples. It is applied by GORM callbacks, and every database must declare
+its tenancy with `gormstore.RegisterTenantIsolation(db)` or
+`RegisterSingleTenant(db)`; until it does, statements on tenant-scoped tables
+fail with `ErrTenantIsolationNotRegistered` rather than run unscoped. Upserts
+cannot take over another tenant's row on any dialect, and query shapes the
+callbacks cannot scope (raw SQL, string joins, subqueries) are refused.
+PostgreSQL row-level security can enforce the same boundary inside the
+database (`EnableRowLevelSecurity`).
 
-One boundary is inherent to BYOS and cannot be closed from the adapter side.
-`GetIdentity` and `FindIdentity` query the caller's own identity struct, so a
-multi-tenant deployment must implement `tenant.Scoped` on that struct. A model
-that does not is invisible to the isolation callbacks and is read across
-tenants. The library does not own the type and cannot add the field to it.
+The OAuth/OIDC and SCIM GORM stores, the Redis SSO and session stores, and the
+lockout and rate-limit keys in `core/flow` are scoped by the tenant in the
+context as well.
+
+One boundary is inherent to BYOS. `GetIdentity` and `FindIdentity` query the
+caller's own identity struct, so a multi-tenant deployment must implement
+`tenant.Scoped` on it; one that does not is refused with `ErrUnscopedModel`
+rather than read across tenants. SCIM users likewise need
+`scim.MapperConfig.TenantField`.
 
 Data isolation does not prevent a noisy tenant from exhausting shared runtime
 capacity. `tenant.Governor` adds per-tenant and global rate/concurrency budgets;
