@@ -63,6 +63,25 @@ jobs:
   coverage-floors:
     name: Coverage floors
     runs-on: ubuntu-latest
+    # kayan-gorm's row-level security is only reachable against PostgreSQL.
+    # Without a database its test skips, and the code that enforces tenant
+    # isolation inside the database would count as uncovered -- or, worse,
+    # a floor set without it would not notice that test disappearing.
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: kayan
+          POSTGRES_PASSWORD: kayan
+          POSTGRES_DB: kayan_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kayan -d kayan_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      KAYAN_TEST_PG_DSN: postgres://kayan:kayan@127.0.0.1:5432/kayan_test?sslmode=disable
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5

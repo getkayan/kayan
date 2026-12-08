@@ -33,7 +33,7 @@ core/risk 82
 core/session 78
 core/tenant 64
 
-kayan-gorm 71
+kayan-gorm 74
 kayan-ldap 38
 kayan-observability/config 88
 kayan-observability/logger 88
