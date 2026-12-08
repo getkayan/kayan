@@ -8,7 +8,7 @@ to its canonical declaration and package documentation on pkg.go.dev. The linked
 guide beside each package explains lifecycle, security behavior, errors, and usage.
 Exported fields and interface methods are shown on the linked type declaration.
 
-**Coverage:** 32 packages, 2013 exported symbols.
+**Coverage:** 32 packages, 2125 exported symbols.
 
 ## Packages
 
@@ -397,6 +397,7 @@ Package domain defines core storage interfaces for Kayan IAM.
 - [`type Hasher`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#Hasher) - Hasher defines the interface for password hashing and verification.
 - [`type IDGenerator`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#IDGenerator) - IDGenerator is a function that generates a new ID.
 - [`type IdentityStorage`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#IdentityStorage) - IdentityStorage defines CRUD operations for identities and credentials.
+- [`type IdentityTokenRevoker`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#IdentityTokenRevoker) - IdentityTokenRevoker is an optional TokenStore capability: deleting every token of one type issued to one identity.
 - [`func NewBcryptHasher`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#NewBcryptHasher) - NewBcryptHasher returns a hasher with the given cost.
 - [`func NewTokenGenerator`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#NewTokenGenerator) - NewTokenGenerator returns a [TokenGenerator] drawing n bytes from crypto/rand and encoding them as base64url without padding.
 - [`type SessionStorage`](https://pkg.go.dev/github.com/getkayan/kayan/core/domain#SessionStorage)
@@ -479,14 +480,17 @@ Package flow provides authentication flows and strategies for Kayan IAM.
 - [`func AllowedAuthenticators`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AllowedAuthenticators) - AllowedAuthenticators accepts only the listed authenticator models, by AAGUID.
 - [`func AsRateLimitError`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AsRateLimitError) - AsRateLimitError extracts RateLimitError from error if possible.
 - [`type Attacher`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#Attacher) - Attacher is an optional interface for strategies that support linking to an existing identity.
-- [`const AttestationAttCA`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationAttCA) - Attestation formats an authenticator may report (WebAuthn Level 2, section 8).
-- [`const AttestationBasic`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationBasic) - AttestationBasic and AttestationAttCA are the forms that chain to a manufacturer root, which is the only kind that says anything about which device the credential lives on.
+- [`const AttestationAttCA`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationAttCA) - Attestation types (WebAuthn Level 2, section 6.5.3).
+- [`const AttestationBasic`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationBasic) - Attestation types (WebAuthn Level 2, section 6.5.3).
 - [`type AttestationInfo`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationInfo) - AttestationInfo describes a newly created credential, for a policy to judge.
-- [`const AttestationNone`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationNone) - AttestationNone means the authenticator vouched for nothing.
+- [`const AttestationNone`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationNone) - AttestationNone is the statement format of an authenticator that vouched for nothing (WebAuthn Level 2, section 8.7).
 - [`type AttestationPolicy`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationPolicy) - AttestationPolicy decides whether a newly registered authenticator is acceptable.
 - [`type AttestationPolicyFunc`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationPolicyFunc) - AttestationPolicyFunc adapts a function to [AttestationPolicy].
 - [`method AttestationPolicyFunc.AllowAuthenticator`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationPolicyFunc.AllowAuthenticator) - AllowAuthenticator implements [AttestationPolicy].
-- [`const AttestationSelf`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationSelf) - Deprecated: attestation types; no registration produces these values.
+- [`type AttestationRoots`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationRoots) - AttestationRoots supplies trusted root certificates per authenticator model.
+- [`type AttestationRootsFunc`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationRootsFunc) - AttestationRootsFunc adapts a function to [AttestationRoots].
+- [`method AttestationRootsFunc.RootsFor`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationRootsFunc.RootsFor) - RootsFor implements [AttestationRoots].
+- [`const AttestationSelf`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AttestationSelf) - Attestation types (WebAuthn Level 2, section 6.5.3).
 - [`type AuditErrorHandler`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#AuditErrorHandler) - AuditErrorHandler receives persistence failures from an explicitly configured audit store.
 - [`type BcryptHasher`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#BcryptHasher) - BcryptHasher hashes secrets with bcrypt.
 - [`func CombineAttestationPolicies`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#CombineAttestationPolicies) - CombineAttestationPolicies requires every policy to accept.
@@ -534,6 +538,7 @@ Package flow provides authentication flows and strategies for Kayan IAM.
 - [`var ErrStepUpNoPolicy`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrStepUpNoPolicy) - Step-up errors.
 - [`var ErrTOTPCodeInvalid`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrTOTPCodeInvalid) - ErrTOTPCodeInvalid is returned when the TOTP code does not match within any valid time window.
 - [`var ErrTOTPReplay`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrTOTPReplay) - ErrTOTPReplay is returned when the TOTP time-step counter was already used (replay attack).
+- [`var ErrTOTPReplayGuardRequired`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrTOTPReplayGuardRequired) - ErrTOTPReplayGuardRequired is returned by LoginManager.VerifyMFA when no TOTPReplayGuard is configured.
 - [`var ErrTOTPSecretNotFound`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrTOTPSecretNotFound) - ErrTOTPSecretNotFound is returned when no TOTP secret is configured for the identity.
 - [`var ErrUnknownDiscoverableCredential`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrUnknownDiscoverableCredential) - ErrUnknownDiscoverableCredential reports a user handle that resolved to no identity.
 - [`var ErrUserHandleMismatch`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#ErrUserHandleMismatch) - ErrUserHandleMismatch reports an identity whose ID is not the user handle the authenticator asserted.
@@ -733,11 +738,13 @@ Package flow provides authentication flows and strategies for Kayan IAM.
 - [`method StrategyRegistry.ListFactories`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#StrategyRegistry.ListFactories) - ListFactories returns a sorted list of all registered factory type keys (login and registration combined).
 - [`method StrategyRegistry.RegisterFactory`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#StrategyRegistry.RegisterFactory) - RegisterFactory registers a factory function for a specific login strategy type (e.g.
 - [`method StrategyRegistry.RegisterRegistrationFactory`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#StrategyRegistry.RegisterRegistrationFactory) - RegisterRegistrationFactory registers a factory function for a specific registration strategy type.
+- [`type TOTPReplayGuard`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPReplayGuard) - TOTPReplayGuard records spent TOTP time steps, so a code cannot be used twice.
 - [`type TOTPRepository`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPRepository) - TOTPRepository is the storage contract for the totp strategy.
 - [`type TOTPStrategy`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPStrategy) - TOTPStrategy implements TOTP-based authentication as a LoginStrategy.
 - [`method TOTPStrategy.Authenticate`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPStrategy.Authenticate) - Authenticate verifies a 6-digit TOTP code for the given identifier.
 - [`method TOTPStrategy.ID`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPStrategy.ID)
 - [`method TOTPStrategy.Verify`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPStrategy.Verify) - Verify checks a 6-digit TOTP code against a base32-encoded secret.
+- [`method TOTPStrategy.VerifyAndSpend`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TOTPStrategy.VerifyAndSpend) - VerifyAndSpend checks a code against a base32-encoded secret and records the matched time step with guard, so the same code is refused next time.
 - [`type TokenBucketRateLimiter`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TokenBucketRateLimiter) - TokenBucketRateLimiter implements rate limiting using token bucket algorithm.
 - [`method TokenBucketRateLimiter.Allow`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TokenBucketRateLimiter.Allow)
 - [`method TokenBucketRateLimiter.Reset`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#TokenBucketRateLimiter.Reset)
@@ -802,6 +809,7 @@ Package flow provides authentication flows and strategies for Kayan IAM.
 - [`func WithSchema`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#WithSchema) - WithSchema sets the trait validation schema.
 - [`func WithStepUpPolicy`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#WithStepUpPolicy) - WithStepUpPolicy sets the policy for determining required levels.
 - [`func WithStrategyStore`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#WithStrategyStore) - WithStrategyStore sets the dynamic strategy configuration store.
+- [`func WithTOTPReplayGuard`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#WithTOTPReplayGuard) - WithTOTPReplayGuard sets where VerifyMFA records the TOTP time steps it has accepted, so a second factor cannot be presented twice.
 - [`func WithVerificationAudit`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#WithVerificationAudit) - WithVerificationAudit explicitly enables audit persistence and error reporting.
 - [`func WithoutLockout`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#WithoutLockout) - WithoutLockout registers the password strategy with no brute-force protection.
 - [`method defaultLinker.FindExisting`](https://pkg.go.dev/github.com/getkayan/kayan/core/flow#defaultLinker.FindExisting)
@@ -1428,7 +1436,14 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`const DialectPostgres`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#DialectPostgres) - Dialects with bundled migrations.
 - [`const DialectSQLite`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#DialectSQLite) - Dialects with bundled migrations.
 - [`type DialectorOpener`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#DialectorOpener) - DialectorOpener is an alias for a function that returns a gorm.Dialector for a given DSN.
-- [`var ErrTenantIsolationNotRegistered`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrTenantIsolationNotRegistered) - ErrTenantIsolationNotRegistered reports that a tenant-scoped model was used on a database with no isolation callbacks.
+- [`func EnableRowLevelSecurity`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#EnableRowLevelSecurity) - EnableRowLevelSecurity makes PostgreSQL enforce tenant isolation as well as the GORM callbacks, so a query that escapes them -- or never passes through them -- still sees only its own tenant's rows.
+- [`var ErrRowLevelSecurityNeedsTransaction`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrRowLevelSecurityNeedsTransaction) - ErrRowLevelSecurityNeedsTransaction reports db.Row or db.Rows outside a transaction.
+- [`var ErrRowLevelSecurityUnavailable`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrRowLevelSecurityUnavailable) - ErrRowLevelSecurityUnavailable reports a configuration in which the database could not enforce the policy: a dialect other than PostgreSQL, a role that bypasses row-level security, or a table whose policy is missing.
+- [`var ErrTenancyConflict`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrTenancyConflict) - ErrTenancyConflict reports a second, different tenancy declaration.
+- [`var ErrTenantInSingleTenantDB`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrTenantInSingleTenantDB) - ErrTenantInSingleTenantDB reports a tenant in the context of a statement on a database declared single-tenant.
+- [`var ErrTenantIsolationNotRegistered`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrTenantIsolationNotRegistered) - ErrTenantIsolationNotRegistered reports a statement on a tenant-scoped table, through a Kayan repository, on a database that declared neither [RegisterTenantIsolation] nor [RegisterSingleTenant].
+- [`var ErrUnscopableQuery`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrUnscopableQuery) - ErrUnscopableQuery reports a statement that reaches a tenant-scoped table in a shape the isolation callbacks cannot rewrite: raw SQL, a string join, or a subquery.
+- [`var ErrUnscopedModel`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ErrUnscopedModel) - ErrUnscopedModel reports a model that maps to a tenant-scoped table but does not implement [tenant.Scoped].
 - [`type IdentityRepository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#IdentityRepository) - IdentityRepository handles identity and credential persistence.
 - [`method IdentityRepository.CreateCredential`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#IdentityRepository.CreateCredential)
 - [`method IdentityRepository.CreateIdentity`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#IdentityRepository.CreateIdentity)
@@ -1456,6 +1471,7 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`method MFARepository.UpdateEnrollment`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#MFARepository.UpdateEnrollment) - UpdateEnrollment implements [mfa.MFAStore].
 - [`func MigrationNames`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#MigrationNames) - MigrationNames lists the migration files for a dialect, in the order they must be applied.
 - [`func Migrations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Migrations) - Migrations returns the SQL migrations for a dialect.
+- [`const MultiTenant`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#MultiTenant) - MultiTenant is declared by [RegisterTenantIsolation].
 - [`func NewAdminStores`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#NewAdminStores) - NewAdminStores creates GORM-backed stores for user, session, role, and audit administration.
 - [`func NewDefaultLoginManager`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#NewDefaultLoginManager) - NewDefaultLoginManager creates a LoginManager using the default identity and GORM.
 - [`func NewDefaultRegistrationManager`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#NewDefaultRegistrationManager) - NewDefaultRegistrationManager creates a RegistrationManager using the default identity and GORM.
@@ -1486,6 +1502,7 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`method ReBACRepository.WriteTuple`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ReBACRepository.WriteTuple) - WriteTuple creates or updates a relationship tuple.
 - [`method ReBACRepository.WriteTuples`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ReBACRepository.WriteTuples) - WriteTuples creates multiple tuples atomically.
 - [`func Register`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Register) - Register adds a new storage provider to the registry.
+- [`func RegisterSingleTenant`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#RegisterSingleTenant) - RegisterSingleTenant declares that db serves one tenant, so tenant-scoped tables are used without a tenant predicate and rows keep tenant_id = ”.
 - [`func RegisterTenantIsolation`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#RegisterTenantIsolation) - RegisterTenantIsolation installs GORM callbacks that scope every query to the tenant in the context.
 - [`type Repository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository) - Repository is a facade that combines all sub-repositories.
 - [`method Repository.AutoMigrate`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.AutoMigrate) - AutoMigrate creates or updates tables from the Go models.
@@ -1494,6 +1511,7 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`method Repository.Count`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.Count) - Count implements audit.AuditStore.
 - [`method Repository.DB`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.DB) - DB returns the underlying GORM database connection.
 - [`method Repository.DeleteExpiredTokens`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.DeleteExpiredTokens) - DeleteExpiredTokens implements domain.TokenStore.
+- [`method Repository.DeleteIdentityTokens`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.DeleteIdentityTokens) - DeleteIdentityTokens implements domain.IdentityTokenRevoker.
 - [`method Repository.DeleteToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.DeleteToken) - DeleteToken implements domain.TokenStore.
 - [`method Repository.Export`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.Export) - Export implements audit.AuditStore.
 - [`method Repository.GetToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Repository.GetToken) - GetToken implements domain.TokenStore.
@@ -1509,6 +1527,7 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`method RoleDefinition.SetTenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#RoleDefinition.SetTenantID)
 - [`method RoleDefinition.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#RoleDefinition.TableName)
 - [`method RoleDefinition.TenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#RoleDefinition.TenantID)
+- [`func RowLevelSecurityMigrations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#RowLevelSecurityMigrations) - RowLevelSecurityMigrations returns the optional PostgreSQL migration that enforces tenant isolation inside the database, for use with [EnableRowLevelSecurity].
 - [`type SSORepository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SSORepository) - SSORepository is the optional GORM implementation of session.SSOStore.
 - [`method SSORepository.CreateOrJoinSSOSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SSORepository.CreateOrJoinSSOSession)
 - [`method SSORepository.DeactivateSSOSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SSORepository.DeactivateSSOSession)
@@ -1523,6 +1542,9 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`method SessionRepository.DeleteSessionsByIdentity`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SessionRepository.DeleteSessionsByIdentity) - DeleteSessionsByIdentity implements domain.BulkSessionStorage.
 - [`method SessionRepository.GetSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SessionRepository.GetSession)
 - [`method SessionRepository.GetSessionByRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SessionRepository.GetSessionByRefreshToken)
+- [`const SingleTenant`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#SingleTenant) - SingleTenant is declared by [RegisterSingleTenant].
+- [`type StorageOptions`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#StorageOptions) - StorageOptions configures [NewStorage] for a GORM dialect.
+- [`type Tenancy`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#Tenancy) - Tenancy is the isolation mode a database declared.
 - [`const TenantColumn`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#TenantColumn) - TenantColumn is the column tenant isolation filters on.
 - [`func WithMFAClock`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#WithMFAClock) - WithMFAClock sets the clock used for expiry.
 - [`method gormAppSession.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormAppSession.TableName)
@@ -1550,13 +1572,18 @@ Package gormstore provides a GORM-based storage adapter for Kayan IAM.
 - [`method gormRecoveryCode.SetTenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormRecoveryCode.SetTenantID)
 - [`method gormRecoveryCode.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormRecoveryCode.TableName)
 - [`method gormRecoveryCode.TenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormRecoveryCode.TenantID)
+- [`method gormRelationTuple.SetTenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormRelationTuple.SetTenantID)
 - [`method gormRelationTuple.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormRelationTuple.TableName) - TableName returns the table name for GORM.
+- [`method gormRelationTuple.TenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormRelationTuple.TenantID)
 - [`method gormSSOSession.SetTenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormSSOSession.SetTenantID)
 - [`method gormSSOSession.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormSSOSession.TableName)
 - [`method gormSSOSession.TenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormSSOSession.TenantID)
 - [`method gormSession.SetTenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormSession.SetTenantID)
 - [`method gormSession.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormSession.TableName)
 - [`method gormSession.TenantID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#gormSession.TenantID)
+- [`method isolation.Initialize`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#isolation.Initialize) - Initialize implements gorm.Plugin by installing the callbacks.
+- [`method isolation.Name`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#isolation.Name) - Name implements gorm.Plugin.
+- [`method ownedValue.Build`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-gorm#ownedValue.Build)
 
 ## `github.com/getkayan/kayan/kayan-ldap`
 
@@ -1654,24 +1681,38 @@ Package gormstore persists OAuth 2.0 clients, authorization codes, and refresh t
 
 [Package documentation](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore) | [Behavioral guide](./oidc-provider.md)
 
+- [`const DialectMySQL`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#DialectMySQL) - Dialects with bundled migrations.
+- [`const DialectPostgres`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#DialectPostgres) - Dialects with bundled migrations.
+- [`const DialectSQLite`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#DialectSQLite) - Dialects with bundled migrations.
+- [`func MigrationNames`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#MigrationNames) - MigrationNames lists the migration files for a dialect in application order.
+- [`func Migrations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#Migrations) - Migrations returns the SQL migrations for this store's tables in a dialect, as a filesystem your migration runner reads (golang-migrate, Atlas, goose, dbmate: NNNN_description.up.sql and .down.sql).
 - [`func NewOAuth2Repository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#NewOAuth2Repository) - NewOAuth2Repository creates a new OAuth2Repository.
 - [`type OAuth2Repository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository) - OAuth2Repository handles OAuth2 client, auth code, and refresh token persistence.
 - [`method OAuth2Repository.AutoMigrate`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.AutoMigrate) - AutoMigrate creates the tables this repository needs.
+- [`method OAuth2Repository.BeginDeviceVerification`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.BeginDeviceVerification) - BeginDeviceVerification implements [oauth2.DeviceAuthorizationStore].
+- [`method OAuth2Repository.CompleteDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.CompleteDeviceAuthorization) - CompleteDeviceAuthorization implements [oauth2.DeviceAuthorizationStore].
+- [`method OAuth2Repository.ConsumeDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.ConsumeDeviceAuthorization) - ConsumeDeviceAuthorization implements [oauth2.DeviceAuthorizationStore].
 - [`method OAuth2Repository.CreateClient`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.CreateClient)
 - [`method OAuth2Repository.DeleteAuthCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.DeleteAuthCode)
 - [`method OAuth2Repository.DeleteClient`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.DeleteClient)
+- [`method OAuth2Repository.DeleteExpiredDeviceAuthorizations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.DeleteExpiredDeviceAuthorizations) - DeleteExpiredDeviceAuthorizations implements [oauth2.DeviceAuthorizationStore].
 - [`method OAuth2Repository.DeleteExpiredRefreshTokens`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.DeleteExpiredRefreshTokens) - DeleteExpiredRefreshTokens removes tokens past their expiry, including spent ones retained for replay detection.
 - [`method OAuth2Repository.DeleteRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.DeleteRefreshToken)
 - [`method OAuth2Repository.GetAuthCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.GetAuthCode)
 - [`method OAuth2Repository.GetClient`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.GetClient)
 - [`method OAuth2Repository.GetRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.GetRefreshToken)
-- [`method OAuth2Repository.ListClients`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.ListClients) - ListClients returns all registered OAuth2 clients.
+- [`method OAuth2Repository.ListClients`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.ListClients) - ListClients returns the OAuth2 clients registered in the caller's tenant.
 - [`method OAuth2Repository.MarkRefreshTokenUsed`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.MarkRefreshTokenUsed) - MarkRefreshTokenUsed implements [oauth2.RefreshTokenFamilyStore].
+- [`method OAuth2Repository.PollDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.PollDeviceAuthorization) - PollDeviceAuthorization implements [oauth2.DeviceAuthorizationStore].
 - [`method OAuth2Repository.RevokeFamily`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.RevokeFamily) - RevokeFamily implements [oauth2.RefreshTokenFamilyStore].
-- [`method OAuth2Repository.SaveAuthCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.SaveAuthCode)
-- [`method OAuth2Repository.SaveRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.SaveRefreshToken)
+- [`method OAuth2Repository.SaveAuthCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.SaveAuthCode) - SaveAuthCode stores a newly issued code.
+- [`method OAuth2Repository.SaveDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.SaveDeviceAuthorization) - SaveDeviceAuthorization implements [oauth2.DeviceAuthorizationStore].
+- [`method OAuth2Repository.SaveRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#OAuth2Repository.SaveRefreshToken) - SaveRefreshToken stores a newly issued token.
+- [`func RowLevelSecurityMigrations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#RowLevelSecurityMigrations) - RowLevelSecurityMigrations returns the optional PostgreSQL migration that enforces tenant isolation on this store's tables inside the database.
+- [`func RowLevelSecurityTables`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#RowLevelSecurityTables) - RowLevelSecurityTables lists the tables [RowLevelSecurityMigrations] covers, for kayan-gorm's EnableRowLevelSecurity to verify at startup: err := kayangorm.EnableRowLevelSecurity(ctx, db, oauthstore.RowLevelSecurityTables()...).
 - [`method gormAuthCode.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#gormAuthCode.TableName)
 - [`method gormClient.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#gormClient.TableName)
+- [`method gormDeviceAuthorization.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#gormDeviceAuthorization.TableName)
 - [`method gormRefreshToken.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/gormstore#gormRefreshToken.TableName)
 
 ## `github.com/getkayan/kayan/kayan-oidc-provider/oauth2`
@@ -1680,6 +1721,7 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 
 [Package documentation](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2) | [Behavioral guide](./oidc-provider.md)
 
+- [`const AccessTokenType`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#AccessTokenType) - AccessTokenType is the JOSE "typ" header carried by every access token this provider issues (RFC 9068 section 2.1).
 - [`type AuditErrorHandler`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#AuditErrorHandler) - AuditErrorHandler receives audit persistence failures.
 - [`type AuthCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#AuthCode) - AuthCode represents a temporary authorization code.
 - [`type AuthCodeStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#AuthCodeStore) - AuthCodeStore defines the interface for managing authorization codes.
@@ -1702,9 +1744,28 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`const ClientAssertionTypeJWTBearer`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ClientAssertionTypeJWTBearer) - ClientAssertionTypeJWTBearer is the only client_assertion_type accepted (RFC 7523 section 2.2).
 - [`type ClientKeyResolver`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ClientKeyResolver) - ClientKeyResolver supplies a client's public keys.
 - [`type ClientStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ClientStore) - ClientStore defines the interface for managing OAuth2 clients.
+- [`const DefaultDeviceAuthorizationLifetime`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DefaultDeviceAuthorizationLifetime) - Defaults for [DeviceAuthorizationConfig].
+- [`const DefaultDevicePollInterval`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DefaultDevicePollInterval) - Defaults for [DeviceAuthorizationConfig].
 - [`const DefaultPushedRequestTTL`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DefaultPushedRequestTTL) - DefaultPushedRequestTTL is how long a pushed request may be redeemed for.
+- [`const DefaultUserCodeAlphabet`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DefaultUserCodeAlphabet) - DefaultUserCodeAlphabet has no vowels, so a code cannot spell a word, and no digits, so it cannot be confused with them (RFC 8628 section 6.1).
+- [`var DefaultUserCodeFormat`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DefaultUserCodeFormat) - DefaultUserCodeFormat is 8 characters of [DefaultUserCodeAlphabet], shown as XXXX-XXXX.
+- [`type DeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorization) - DeviceAuthorization is a stored device authorization.
+- [`const DeviceAuthorizationApproved`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationApproved)
+- [`type DeviceAuthorizationConfig`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationConfig) - DeviceAuthorizationConfig configures the device authorization grant.
+- [`const DeviceAuthorizationDenied`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationDenied)
+- [`const DeviceAuthorizationPending`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationPending)
+- [`type DeviceAuthorizationResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationResponse) - DeviceAuthorizationResponse is the device authorization endpoint's answer (RFC 8628 section 3.2).
+- [`type DeviceAuthorizationStatus`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationStatus) - DeviceAuthorizationStatus is where a device authorization stands.
+- [`type DeviceAuthorizationStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceAuthorizationStore) - DeviceAuthorizationStore persists device authorizations.
+- [`const DeviceSlowDownIncrement`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceSlowDownIncrement) - DeviceSlowDownIncrement is added to the polling interval each time a client polls too fast (RFC 8628 section 3.5).
+- [`type DeviceVerification`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#DeviceVerification) - DeviceVerification is what the verification page shows a signed-in user before they approve: which application is asking, and for what.
 - [`var ErrAccessDenied`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrAccessDenied) - ErrAccessDenied: the resource owner or authorization server refused the request.
 - [`var ErrAssertionReplayed`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrAssertionReplayed) - ErrAssertionReplayed reports a jti that was already used.
+- [`var ErrAuthorizationPending`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrAuthorizationPending) - Token endpoint errors specific to the device grant (RFC 8628 section 3.5).
+- [`var ErrDeviceAuthorizationDisabled`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrDeviceAuthorizationDisabled) - ErrDeviceAuthorizationDisabled reports a device authorization call on a provider configured without [WithDeviceAuthorization].
+- [`var ErrDeviceAuthorizationNotFound`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrDeviceAuthorizationNotFound) - ErrDeviceAuthorizationNotFound reports a user code, device code, or verification handle that is unknown, expired, already completed, or belongs to another client or tenant.
+- [`var ErrDeviceAuthorizationNotPending`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrDeviceAuthorizationNotPending) - ErrDeviceAuthorizationNotPending reports an approval or denial of an authorization that has already been decided.
+- [`var ErrExpiredToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrExpiredToken) - Token endpoint errors specific to the device grant (RFC 8628 section 3.5).
 - [`var ErrInvalidClient`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrInvalidClient) - ErrInvalidClient: client authentication failed.
 - [`var ErrInvalidGrant`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrInvalidGrant) - ErrInvalidGrant: the grant or refresh token is invalid, expired, revoked, or was issued to another client.
 - [`var ErrInvalidRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrInvalidRequest) - ErrInvalidRequest: the request is malformed or has a duplicate parameter.
@@ -1713,11 +1774,15 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`var ErrNoAssertionStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrNoAssertionStore) - ErrNoAssertionStore reports that private_key_jwt is unusable because no replay store was configured.
 - [`var ErrNoPushedRequestStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrNoPushedRequestStore) - ErrNoPushedRequestStore reports that PAR is unusable because no store was configured.
 - [`var ErrPushedRequestNotFound`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrPushedRequestNotFound) - ErrPushedRequestNotFound reports a request_uri that is unknown, expired, or already redeemed.
+- [`var ErrRequestNotSupported`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrRequestNotSupported) - ErrRequestNotSupported: the request carries a request object (the "request" parameter, OpenID Connect Core section 6.1, RFC 9101), which this provider does not support.
 - [`var ErrServerError`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrServerError) - ErrServerError: an unexpected condition prevented fulfilling the request.
+- [`var ErrSlowDown`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrSlowDown) - Token endpoint errors specific to the device grant (RFC 8628 section 3.5).
 - [`var ErrTemporarilyUnavailable`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrTemporarilyUnavailable) - ErrTemporarilyUnavailable: the server is overloaded or under maintenance.
 - [`var ErrUnauthorizedClient`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrUnauthorizedClient) - ErrUnauthorizedClient: this client may not use this grant type.
 - [`var ErrUnsupportedGrantType`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrUnsupportedGrantType) - ErrUnsupportedGrantType: the authorization server does not support this grant.
 - [`var ErrUnsupportedResponseType`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrUnsupportedResponseType) - ErrUnsupportedResponseType: the authorization server does not support this response type.
+- [`var ErrUserCodeAttemptsExceeded`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrUserCodeAttemptsExceeded) - ErrUserCodeAttemptsExceeded reports that the user-code attempt limit was reached.
+- [`var ErrUserCodeCollision`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ErrUserCodeCollision) - ErrUserCodeCollision reports a user code already held by a live authorization.
 - [`type Error`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Error) - Error is an OAuth 2.0 protocol error (RFC 6749 sections 4.1.2.1 and 5.2).
 - [`method Error.Error`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Error.Error) - Error implements error.
 - [`method Error.Is`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Error.Is) - Is reports whether target is an *Error with the same code, so that errors.Is(err, oauth2.ErrInvalidGrant) matches a copy carrying a description.
@@ -1730,12 +1795,20 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`method Error.WithURI`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Error.WithURI) - WithURI returns a copy of e pointing at documentation.
 - [`const GrantAuthorizationCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#GrantAuthorizationCode) - Grant types this provider understands.
 - [`const GrantClientCredentials`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#GrantClientCredentials) - Grant types this provider understands.
+- [`const GrantDeviceCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#GrantDeviceCode) - GrantDeviceCode is the device authorization grant (RFC 8628).
 - [`const GrantRefreshToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#GrantRefreshToken) - Grant types this provider understands.
 - [`type IntrospectionResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#IntrospectionResponse) - IntrospectionResponse represents the response according to RFC 7662.
 - [`type JWK`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#JWK) - JWK represents a JSON Web Key.
 - [`type JWKS`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#JWKS) - JWKS represents a JSON Web Key Set.
 - [`type MemoryClientAssertionStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryClientAssertionStore) - MemoryClientAssertionStore is a single-process [ClientAssertionStore].
 - [`method MemoryClientAssertionStore.ConsumeAssertionID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryClientAssertionStore.ConsumeAssertionID) - ConsumeAssertionID records jti, or reports that it was already spent.
+- [`type MemoryDeviceAuthorizationStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore) - MemoryDeviceAuthorizationStore is a single-process [DeviceAuthorizationStore].
+- [`method MemoryDeviceAuthorizationStore.BeginDeviceVerification`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore.BeginDeviceVerification) - BeginDeviceVerification implements [DeviceAuthorizationStore].
+- [`method MemoryDeviceAuthorizationStore.CompleteDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore.CompleteDeviceAuthorization) - CompleteDeviceAuthorization implements [DeviceAuthorizationStore].
+- [`method MemoryDeviceAuthorizationStore.ConsumeDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore.ConsumeDeviceAuthorization) - ConsumeDeviceAuthorization implements [DeviceAuthorizationStore].
+- [`method MemoryDeviceAuthorizationStore.DeleteExpiredDeviceAuthorizations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore.DeleteExpiredDeviceAuthorizations) - DeleteExpiredDeviceAuthorizations implements [DeviceAuthorizationStore].
+- [`method MemoryDeviceAuthorizationStore.PollDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore.PollDeviceAuthorization) - PollDeviceAuthorization implements [DeviceAuthorizationStore].
+- [`method MemoryDeviceAuthorizationStore.SaveDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryDeviceAuthorizationStore.SaveDeviceAuthorization) - SaveDeviceAuthorization implements [DeviceAuthorizationStore].
 - [`type MemoryPushedRequestStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryPushedRequestStore) - MemoryPushedRequestStore is a single-process [PushedRequestStore].
 - [`method MemoryPushedRequestStore.ConsumePushedRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryPushedRequestStore.ConsumePushedRequest) - ConsumePushedRequest returns and removes a pushed request.
 - [`method MemoryPushedRequestStore.SavePushedRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryPushedRequestStore.SavePushedRequest) - SavePushedRequest stores a pushed request.
@@ -1743,12 +1816,17 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`method MemoryRevocationStore.CleanExpired`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryRevocationStore.CleanExpired) - CleanExpired removes entries whose expiry has passed, freeing memory.
 - [`method MemoryRevocationStore.IsRevoked`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryRevocationStore.IsRevoked)
 - [`method MemoryRevocationStore.RevokeToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MemoryRevocationStore.RevokeToken)
+- [`const MinUserCodeEntropyBits`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#MinUserCodeEntropyBits) - MinUserCodeEntropyBits is the smallest user-code space the provider accepts.
 - [`func NewMemoryClientAssertionStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#NewMemoryClientAssertionStore) - NewMemoryClientAssertionStore creates an empty store.
+- [`func NewMemoryDeviceAuthorizationStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#NewMemoryDeviceAuthorizationStore) - NewMemoryDeviceAuthorizationStore creates an empty store.
 - [`func NewMemoryPushedRequestStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#NewMemoryPushedRequestStore) - NewMemoryPushedRequestStore creates an empty store.
 - [`func NewMemoryRevocationStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#NewMemoryRevocationStore) - NewMemoryRevocationStore creates a new in-memory revocation store.
 - [`func NewProvider`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#NewProvider)
 - [`type Provider`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider)
+- [`method Provider.ApproveDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.ApproveDeviceAuthorization) - ApproveDeviceAuthorization approves the authorization a handle from [Provider.VerifyUserCode] refers to, for the identity it was issued to.
 - [`method Provider.ClientCredentials`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.ClientCredentials) - ClientCredentials issues an access token for the client itself.
+- [`method Provider.DenyDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.DenyDeviceAuthorization) - DenyDeviceAuthorization denies the authorization a handle refers to.
+- [`method Provider.DeviceToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.DeviceToken) - DeviceToken answers a device_code token request (RFC 8628 section 3.4).
 - [`method Provider.Exchange`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.Exchange) - Exchange exchanges an authorization code for an access token response.
 - [`method Provider.GenerateAccessToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.GenerateAccessToken) - GenerateAccessToken generates a signed JWT access token for a user.
 - [`method Provider.GenerateAuthCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.GenerateAuthCode) - GenerateAuthCode issues an authorization code.
@@ -1760,11 +1838,14 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`method Provider.ParseTokenRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.ParseTokenRequest) - ParseTokenRequest validates a token request and authenticates the client.
 - [`method Provider.PushAuthorizationRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.PushAuthorizationRequest) - PushAuthorizationRequest handles the pushed authorization request endpoint (RFC 9126 section 2).
 - [`method Provider.Refresh`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.Refresh) - Refresh exchanges a refresh token for a new access token, rotating the refresh token.
+- [`method Provider.RequestDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.RequestDeviceAuthorization) - RequestDeviceAuthorization handles the device authorization endpoint (RFC 8628 section 3.1).
 - [`method Provider.RequiresPushedRequests`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.RequiresPushedRequests) - RequiresPushedRequests reports whether plain authorization requests are refused.
 - [`method Provider.Revoke`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.Revoke) - Revoke invalidates a token by storing its JTI in the revocation store.
+- [`method Provider.SupportsDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.SupportsDeviceAuthorization) - SupportsDeviceAuthorization reports whether the device grant is enabled.
 - [`method Provider.SupportsPushedRequests`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.SupportsPushedRequests) - SupportsPushedRequests reports whether the PAR endpoint is usable.
 - [`method Provider.TokenEndpointAuthMethods`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.TokenEndpointAuthMethods) - TokenEndpointAuthMethods reports the client authentication methods this provider can actually serve.
 - [`method Provider.ValidateClient`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.ValidateClient) - ValidateClient validates the client ID and secret.
+- [`method Provider.VerifyUserCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#Provider.VerifyUserCode) - VerifyUserCode looks up the code a signed-in user typed and issues the handle that approving or denying it requires.
 - [`type ProviderOption`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#ProviderOption) - ProviderOption configures optional Provider behavior.
 - [`func PublicKeyToJWK`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#PublicKeyToJWK) - PublicKeyToJWK converts an RSA public key to a JWK.
 - [`type PushedRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#PushedRequest) - PushedRequest is an authorization request a client lodged in advance.
@@ -1781,10 +1862,17 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`type RevocationStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#RevocationStore) - RevocationStore persists revoked token identifiers for stateless JWT invalidation.
 - [`type TokenRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#TokenRequest) - TokenRequest is a validated token request with its client authenticated.
 - [`type TokenResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#TokenResponse) - TokenResponse represents the response according to RFC 6749.
+- [`var UnlimitedUserCodeAttempts`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#UnlimitedUserCodeAttempts) - UnlimitedUserCodeAttempts disables the attempt limit.
+- [`type UserCodeAttemptLimiter`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#UserCodeAttemptLimiter) - UserCodeAttemptLimiter bounds user-code guessing.
+- [`type UserCodeFormat`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#UserCodeFormat) - UserCodeFormat is the alphabet and length of user codes.
+- [`method UserCodeFormat.Display`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#UserCodeFormat.Display) - Display formats a normalised code in two hyphenated halves.
+- [`method UserCodeFormat.EntropyBits`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#UserCodeFormat.EntropyBits) - EntropyBits is the size of the code space in bits.
+- [`method UserCodeFormat.Normalize`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#UserCodeFormat.Normalize) - Normalize turns what a user typed into the stored form: uppercased, with hyphens and whitespace removed.
 - [`func WithAllowPlainCodeChallenge`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithAllowPlainCodeChallenge) - WithAllowPlainCodeChallenge permits the "plain" PKCE method.
 - [`func WithClientAssertions`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithClientAssertions) - WithClientAssertions enables private_key_jwt.
 - [`func WithClientKeyResolver`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithClientKeyResolver) - WithClientKeyResolver supplies client public keys from somewhere other than [Client.JWKS] -- typically a fetched and cached jwks_uri.
 - [`func WithClientSecretHasher`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithClientSecretHasher) - WithClientSecretHasher sets the hasher used to verify client secrets.
+- [`func WithDeviceAuthorization`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithDeviceAuthorization) - WithDeviceAuthorization enables the device authorization grant (RFC 8628).
 - [`func WithKeyProvider`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithKeyProvider) - WithKeyProvider supplies the signing keys used for tokens and published in JWKS.
 - [`func WithMaxClientAssertionLifetime`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithMaxClientAssertionLifetime) - WithMaxClientAssertionLifetime bounds how far ahead a client assertion may expire.
 - [`func WithProviderAudit`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithProviderAudit) - WithProviderAudit enables protocol audit events.
@@ -1797,6 +1885,7 @@ Package oauth2 provides OAuth 2.0 Authorization Server functionality for Kayan I
 - [`func WithTokenEndpointURL`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithTokenEndpointURL) - WithTokenEndpointURL declares this provider's token endpoint.
 - [`func WithTokenGenerator`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#WithTokenGenerator) - WithTokenGenerator sets the source of authorization codes and refresh tokens.
 - [`method staticKeyResolver.ClientKeys`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#staticKeyResolver.ClientKeys)
+- [`method unlimitedAttempts.Allow`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oauth2#unlimitedAttempts.Allow)
 
 ## `github.com/getkayan/kayan/kayan-oidc-provider/oidc`
 
@@ -1814,6 +1903,7 @@ Package oidc provides OpenID Connect (OIDC) server functionality for Kayan IAM.
 - [`type ClientAuthMethodSource`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#ClientAuthMethodSource) - ClientAuthMethodSource reports which client authentication methods a token endpoint can serve.
 - [`type ClientLister`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#ClientLister) - ClientLister is a consumer-defined interface for listing OAuth2 clients.
 - [`const DefaultIDTokenTTL`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#DefaultIDTokenTTL) - DefaultIDTokenTTL is how long an ID token is valid when no TTL is given.
+- [`type DeviceAuthorizationSource`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#DeviceAuthorizationSource) - DeviceAuthorizationSource reports whether a provider serves the device authorization grant.
 - [`type Discovery`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#Discovery) - Discovery represents the OIDC discovery metadata.
 - [`type DiscoveryOptions`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#DiscoveryOptions) - DiscoveryOptions describes what a deployment supports.
 - [`type EndSessionRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#EndSessionRequest) - EndSessionRequest is a validated RP-initiated logout request (OpenID Connect RP-Initiated Logout 1.0, section 2).
@@ -1844,6 +1934,7 @@ Package oidc provides OpenID Connect (OIDC) server functionality for Kayan IAM.
 - [`func WithClaimsSource`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithClaimsSource) - WithClaimsSource supplies the claims placed in ID tokens.
 - [`func WithClientAuthMethods`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithClientAuthMethods) - WithClientAuthMethods lets discovery advertise the client authentication methods the token endpoint actually serves.
 - [`func WithClientStore`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithClientStore) - WithClientStore supplies the client store RP-initiated logout validates against.
+- [`func WithDeviceAuthorizationSupport`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithDeviceAuthorizationSupport) - WithDeviceAuthorizationSupport lets discovery advertise the RFC 8628 endpoint and grant according to what the provider actually serves.
 - [`func WithPushedRequestSupport`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithPushedRequestSupport) - WithPushedRequestSupport lets discovery advertise the RFC 9126 endpoint according to what the provider actually serves.
 - [`func WithServerAllowPlainCodeChallenge`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithServerAllowPlainCodeChallenge) - WithServerAllowPlainCodeChallenge records that the provider accepts the "plain" PKCE method, so discovery advertises it.
 - [`func WithServerClock`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-oidc-provider/oidc#WithServerClock) - WithServerClock sets the clock used for token timestamps.
@@ -1932,8 +2023,10 @@ Package saml provides SAML 2.0 Service Provider functionality for Kayan IAM.
 - [`var ErrAssertionExpired`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrAssertionExpired) - ErrAssertionExpired reports an assertion outside its validity window.
 - [`var ErrAssertionNotYetValid`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrAssertionNotYetValid) - ErrAssertionNotYetValid reports an assertion whose NotBefore is ahead.
 - [`var ErrAuthnContextNotSatisfied`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrAuthnContextNotSatisfied) - ErrAuthnContextNotSatisfied reports an assertion whose authentication context is not one the request asked for.
+- [`var ErrAuthnRequestNotSigned`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrAuthnRequestNotSigned) - ErrAuthnRequestNotSigned reports an AuthnRequest that carries no signature, from a service provider that is not allowed to send one unsigned.
 - [`var ErrDecryption`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrDecryption) - ErrDecryption is returned when an encrypted assertion cannot be opened.
 - [`var ErrEncryptedIDUnreadable`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrEncryptedIDUnreadable) - ErrEncryptedIDUnreadable reports an EncryptedID whose plaintext is not a NameID.
+- [`var ErrInvalidAuthnRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrInvalidAuthnRequest) - ErrInvalidAuthnRequest reports an AuthnRequest that is malformed or does not match the service provider's registration.
 - [`var ErrInvalidSignature`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrInvalidSignature) - ErrInvalidSignature reports a signature that did not verify.
 - [`var ErrMissingAssertionID`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrMissingAssertionID) - ErrMissingAssertionID reports an assertion with no ID, which cannot be tracked for replay.
 - [`var ErrNoDecrypter`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoDecrypter) - ErrNoDecrypter is returned when a response carries an EncryptedAssertion and no decrypter is configured.
@@ -1941,6 +2034,7 @@ Package saml provides SAML 2.0 Service Provider functionality for Kayan IAM.
 - [`var ErrNoRedirectSignature`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoRedirectSignature) - ErrNoRedirectSignature reports a redirect-binding message carrying no detached signature.
 - [`var ErrNoRedirectSigner`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoRedirectSigner) - ErrNoRedirectSigner is returned when signing is required but no signer is available.
 - [`var ErrNoSigner`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoSigner) - ErrNoSigner reports that signing was requested with no signer configured.
+- [`var ErrNoSubject`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoSubject) - ErrNoSubject reports a response requested for no identity, or for one that resolves to an empty NameID.
 - [`var ErrNoSuchIdentity`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoSuchIdentity) - ErrNoSuchIdentity reports a valid assertion for a NameID that has no identity here, when automatic provisioning is not enabled.
 - [`var ErrNoVerifier`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrNoVerifier) - ErrNoVerifier reports that verification was requested with no verifier.
 - [`var ErrReplay`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ErrReplay) - ErrReplay reports an assertion ID that has been seen before.
@@ -1957,20 +2051,20 @@ Package saml provides SAML 2.0 Service Provider functionality for Kayan IAM.
 - [`type Hooks`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#Hooks) - Hooks provides extension points for SAML flow customization.
 - [`type IDPSSODescriptor`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IDPSSODescriptor)
 - [`type IdPConfig`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdPConfig) - IdPConfig represents an external Identity Provider configuration.
-- [`type SSORequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#SSORequest) - SSORequest is a validated, service-provider-initiated authentication request.
 - [`type IdPHooks`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdPHooks) - IdPHooks provides extension points for IdP operations.
 - [`type IdPLogoutInstruction`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdPLogoutInstruction) - IdPLogoutInstruction is a verified logout request from a service provider.
 - [`type IdPOption`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdPOption) - IdPOption configures an [IdentityProvider].
 - [`type IdPServerConfig`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdPServerConfig) - IdPServerConfig holds configuration for Kayan acting as a SAML IdP.
 - [`type IdentityProvider`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider) - IdentityProvider represents Kayan acting as a SAML IdP.
+- [`method IdentityProvider.BuildErrorResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.BuildErrorResponse) - BuildErrorResponse produces the signed response that tells a service provider its request was not satisfied, without an assertion.
 - [`method IdentityProvider.BuildLogoutRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.BuildLogoutRequest) - BuildLogoutRequest produces a signed LogoutRequest for one service provider, and the redirect URL to send it on.
-- [`method IdentityProvider.BuildResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.BuildResponse) - BuildResponse produces the signed SAML response to a validated request, for the identity the caller has authenticated.
 - [`method IdentityProvider.BuildLogoutResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.BuildLogoutResponse) - BuildLogoutResponse produces the signed answer owed to a service provider once its logout request has been carried out.
+- [`method IdentityProvider.BuildResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.BuildResponse) - BuildResponse produces the signed SAML response to a validated request, for the identity the caller has authenticated.
 - [`method IdentityProvider.GetMetadata`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.GetMetadata) - GetMetadata returns this identity provider's SAML metadata document.
 - [`method IdentityProvider.GetSP`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.GetSP) - GetSP retrieves a registered SP by ID or EntityID.
+- [`method IdentityProvider.LogoutTargets`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.LogoutTargets) - LogoutTargets lists the registered service providers that can be sent a logout request, excluding the one named.
 - [`method IdentityProvider.ParsePostAuthnRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.ParsePostAuthnRequest) - ParsePostAuthnRequest validates an AuthnRequest received over the HTTP-POST binding.
 - [`method IdentityProvider.ParseRedirectAuthnRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.ParseRedirectAuthnRequest) - ParseRedirectAuthnRequest validates an AuthnRequest received over the HTTP-Redirect binding.
-- [`method IdentityProvider.LogoutTargets`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.LogoutTargets) - LogoutTargets lists the registered service providers that can be sent a logout request, excluding the one named.
 - [`method IdentityProvider.PostBindingForm`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.PostBindingForm) - PostBindingForm renders the HTML form that delivers a SAML response to the service provider over the HTTP-POST binding.
 - [`method IdentityProvider.ProcessLogoutRequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.ProcessLogoutRequest) - ProcessLogoutRequest verifies a service provider's LogoutRequest and reports whose sessions to end.
 - [`method IdentityProvider.RegisterSP`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#IdentityProvider.RegisterSP) - RegisterSP adds a Service Provider.
@@ -2015,6 +2109,7 @@ Package saml provides SAML 2.0 Service Provider functionality for Kayan IAM.
 - [`method SAMLUser.GetAttributes`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#SAMLUser.GetAttributes) - GetAttributes returns all values of an attribute.
 - [`type SPOption`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#SPOption) - SPOption configures a [ServiceProvider].
 - [`type SPRegistration`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#SPRegistration) - SPRegistration represents a registered Service Provider.
+- [`type SSORequest`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#SSORequest) - SSORequest is a validated, service-provider-initiated authentication request.
 - [`type ServiceProvider`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ServiceProvider) - ServiceProvider handles SAML SP operations.
 - [`method ServiceProvider.BuildLogoutResponse`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ServiceProvider.BuildLogoutResponse) - BuildLogoutResponse produces the reply owed to an identity provider once the local session has been ended.
 - [`method ServiceProvider.GetIdP`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#ServiceProvider.GetIdP) - GetIdP returns the IdP configuration.
@@ -2038,8 +2133,12 @@ Package saml provides SAML 2.0 Service Provider functionality for Kayan IAM.
 - [`type Signer`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#Signer) - Signer signs an outgoing SAML message.
 - [`type SingleSignOnService`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#SingleSignOnService)
 - [`type Status`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#Status) - Status represents the SAML status.
+- [`const StatusAuthnFailed`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusAuthnFailed) - StatusAuthnFailed: the user could not be authenticated.
 - [`type StatusCode`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusCode) - StatusCode represents the status code.
+- [`const StatusNoAuthnContext`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusNoAuthnContext) - StatusNoAuthnContext: none of the requested authentication contexts can be satisfied.
+- [`const StatusNoPassive`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusNoPassive) - StatusNoPassive: the request set IsPassive and the user could not be authenticated without taking visible control of the interface.
 - [`const StatusPartialLogout`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusPartialLogout) - StatusPartialLogout reports that some sessions could not be ended (SAML 2.0 Core section 3.7.3.2).
+- [`const StatusRequestDenied`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusRequestDenied) - StatusRequestDenied: the identity provider chose not to respond, for example because the user may not use this service provider.
 - [`const StatusResponder`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusResponder) - StatusResponder reports that the responder could not carry out the request (SAML 2.0 Core section 3.2.2.2).
 - [`const StatusSuccess`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#StatusSuccess) - StatusSuccess is the SAML status code for a successful response.
 - [`type Strategy`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-saml#Strategy) - Strategy implements LoginStrategy for SAML authentication.
@@ -2088,6 +2187,7 @@ Package saml provides SAML 2.0 Service Provider functionality for Kayan IAM.
 - [`type Comparison`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#Comparison) - Comparison compares an attribute against a value, or tests its presence.
 - [`method Comparison.String`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#Comparison.String) - String implements [FilterExpr].
 - [`type ConditionalScimStorage`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#ConditionalScimStorage) - ConditionalScimStorage performs version-checked writes.
+- [`var ErrAttributeNotQueryable`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#ErrAttributeNotQueryable) - ErrAttributeNotQueryable reports a filter or sortBy naming an attribute whose value is never returned.
 - [`var ErrConditionalUnsupported`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#ErrConditionalUnsupported) - ErrConditionalUnsupported reports that a precondition was supplied but the configured storage cannot honour it atomically.
 - [`var ErrConflict`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#ErrConflict)
 - [`var ErrFilterUnsupported`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim#ErrFilterUnsupported) - ErrFilterUnsupported reports that a storage implementation cannot evaluate the supplied filter.
@@ -2204,7 +2304,15 @@ Package gormstore persists SCIM resources with GORM.
 
 [Package documentation](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore) | [Behavioral guide](./scim.md)
 
+- [`const DialectMySQL`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#DialectMySQL) - Dialects with bundled migrations.
+- [`const DialectPostgres`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#DialectPostgres) - Dialects with bundled migrations.
+- [`const DialectSQLite`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#DialectSQLite) - Dialects with bundled migrations.
+- [`var ErrTenantFieldUnmapped`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ErrTenantFieldUnmapped) - ErrTenantFieldUnmapped reports a user operation that carries a tenant against a user model with no [scim.MapperConfig.TenantField].
+- [`func MigrationNames`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#MigrationNames) - MigrationNames lists the migration files for a dialect in application order.
+- [`func Migrations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#Migrations) - Migrations returns the SQL migrations for this store's own table, scim_groups -- users live in your table -- in a dialect, as a filesystem your migration runner reads (golang-migrate, Atlas, goose, dbmate: NNNN_description.up.sql and .down.sql).
 - [`func NewScimRepository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#NewScimRepository)
+- [`func RowLevelSecurityMigrations`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#RowLevelSecurityMigrations) - RowLevelSecurityMigrations returns the optional PostgreSQL migration that enforces tenant isolation on this store's tables inside the database.
+- [`func RowLevelSecurityTables`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#RowLevelSecurityTables) - RowLevelSecurityTables lists the tables [RowLevelSecurityMigrations] covers, for kayan-gorm's EnableRowLevelSecurity to verify at startup: err := kayangorm.EnableRowLevelSecurity(ctx, db, scimstore.RowLevelSecurityTables()...).
 - [`type ScimRepository`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository)
 - [`method ScimRepository.AutoMigrate`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.AutoMigrate) - AutoMigrate creates the tables this repository needs.
 - [`method ScimRepository.CreateScimGroup`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.CreateScimGroup)
@@ -2224,7 +2332,7 @@ Package gormstore persists SCIM resources with GORM.
 - [`method ScimRepository.SupportsSorting`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.SupportsSorting) - SupportsSorting reports that this repository can order results.
 - [`method ScimRepository.UpdateScimGroup`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.UpdateScimGroup)
 - [`method ScimRepository.UpdateScimGroupIfMatch`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.UpdateScimGroupIfMatch) - UpdateScimGroupIfMatch writes a group only if its version counter still matches, and increments it.
-- [`method ScimRepository.UpdateScimUser`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.UpdateScimUser)
+- [`method ScimRepository.UpdateScimUser`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.UpdateScimUser) - UpdateScimUser writes every mapped field of an existing user.
 - [`method ScimRepository.UpdateScimUserIfMatch`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#ScimRepository.UpdateScimUserIfMatch) - UpdateScimUserIfMatch writes user only if the stored version still matches.
 - [`method gormGroup.TableName`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-scim/gormstore#gormGroup.TableName)
 
@@ -2253,6 +2361,7 @@ Package kayantesting provides in-memory implementations of Kayan's storage contr
 - [`method MemoryStore.CreateSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.CreateSession) - CreateSession stores a session and indexes it by refresh token.
 - [`method MemoryStore.DeleteExpiredTokens`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.DeleteExpiredTokens) - DeleteExpiredTokens removes every token whose expiry has passed.
 - [`method MemoryStore.DeleteIdentity`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.DeleteIdentity) - DeleteIdentity removes the identity with the given ID.
+- [`method MemoryStore.DeleteIdentityTokens`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.DeleteIdentityTokens) - DeleteIdentityTokens removes every token of one type issued to one identity.
 - [`method MemoryStore.DeleteSession`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.DeleteSession) - DeleteSession removes a session and its refresh-token index entry.
 - [`method MemoryStore.DeleteToken`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.DeleteToken) - DeleteToken removes a token.
 - [`method MemoryStore.Events`](https://pkg.go.dev/github.com/getkayan/kayan/kayan-testing#MemoryStore.Events) - Events returns a copy of every recorded audit event, for assertions.
