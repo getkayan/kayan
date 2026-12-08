@@ -41,6 +41,7 @@ func TestVersionedMigrationChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open database: %v", err)
 	}
+	declareSingleTenant(t, db)
 
 	migrations, err := Migrations(dialect)
 	if err != nil {
