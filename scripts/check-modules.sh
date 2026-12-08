@@ -20,6 +20,7 @@ status=0
 
 modules=(
   core
+  integration
   kayan-gorm
   kayan-ldap
   kayan-observability
