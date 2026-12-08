@@ -247,7 +247,9 @@ type gormAuthCode struct {
 	// was. MaxAgeSeconds records what the authorization request demanded of
 	// it. Dropping any of them would leave the token endpoint unable to tell
 	// whether max_age was honoured.
-	AuthTime      time.Time
+	// AuthTime is a pointer so an unknown moment is stored as NULL. A zero
+	// time.Time reaches MySQL as '0000-00-00', which strict mode rejects.
+	AuthTime      *time.Time
 	ACR           string
 	AMR           []string `gorm:"type:text;serializer:json"`
 	MaxAgeSeconds *int
@@ -269,7 +271,7 @@ func toCoreAuthCode(gc *gormAuthCode) *oauth2.AuthCode {
 		CodeChallenge:       gc.CodeChallenge,
 		CodeChallengeMethod: gc.CodeChallengeMethod,
 		Nonce:               gc.Nonce,
-		AuthTime:            gc.AuthTime,
+		AuthTime:            timeValue(gc.AuthTime),
 		ACR:                 gc.ACR,
 		AMR:                 gc.AMR,
 		MaxAgeSeconds:       gc.MaxAgeSeconds,
@@ -290,7 +292,7 @@ func fromCoreAuthCode(c *oauth2.AuthCode) *gormAuthCode {
 		CodeChallenge:       c.CodeChallenge,
 		CodeChallengeMethod: c.CodeChallengeMethod,
 		Nonce:               c.Nonce,
-		AuthTime:            c.AuthTime,
+		AuthTime:            nullableTime(c.AuthTime),
 		ACR:                 c.ACR,
 		AMR:                 c.AMR,
 		MaxAgeSeconds:       c.MaxAgeSeconds,
@@ -344,6 +346,22 @@ func fromCoreRefreshToken(r *oauth2.RefreshToken) *gormRefreshToken {
 		Scopes:     r.Scopes,
 		ExpiresAt:  r.ExpiresAt,
 	}
+}
+
+// nullableTime stores an unset time as NULL rather than as the zero value,
+// which MySQL in strict mode refuses ('0000-00-00').
+func nullableTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+func timeValue(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
 }
 
 // AutoMigrate creates the tables this repository needs.

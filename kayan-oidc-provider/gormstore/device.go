@@ -31,8 +31,9 @@ type gormDeviceAuthorization struct {
 	ExpiresAt time.Time `gorm:"index"`
 	// poll_interval, because INTERVAL is a reserved word in PostgreSQL and
 	// MySQL.
-	Interval     time.Duration `gorm:"column:poll_interval"`
-	LastPolledAt time.Time
+	Interval time.Duration `gorm:"column:poll_interval"`
+	// Nullable, as AuthTime below: see nullableTime.
+	LastPolledAt *time.Time
 	Status       string
 
 	VerificationHandle string `gorm:"index"`
@@ -40,7 +41,7 @@ type gormDeviceAuthorization struct {
 
 	IdentityID string
 	AuthNonce  string
-	AuthTime   time.Time
+	AuthTime   *time.Time
 	AuthACR    string
 	AuthAMR    []string `gorm:"type:text;serializer:json"`
 }
@@ -56,13 +57,13 @@ func fromCoreDevice(a *oauth2.DeviceAuthorization) *gormDeviceAuthorization {
 		Scopes:             a.Scopes,
 		ExpiresAt:          a.ExpiresAt,
 		Interval:           a.Interval,
-		LastPolledAt:       a.LastPolledAt,
+		LastPolledAt:       nullableTime(a.LastPolledAt),
 		Status:             string(a.Status),
 		VerificationHandle: a.VerificationHandle,
 		VerifiedBy:         a.VerifiedBy,
 		IdentityID:         a.IdentityID,
 		AuthNonce:          a.Authentication.Nonce,
-		AuthTime:           a.Authentication.AuthTime,
+		AuthTime:           nullableTime(a.Authentication.AuthTime),
 		AuthACR:            a.Authentication.ACR,
 		AuthAMR:            a.Authentication.AMR,
 	}
@@ -77,14 +78,14 @@ func toCoreDevice(g *gormDeviceAuthorization) *oauth2.DeviceAuthorization {
 		Scopes:             g.Scopes,
 		ExpiresAt:          g.ExpiresAt,
 		Interval:           g.Interval,
-		LastPolledAt:       g.LastPolledAt,
+		LastPolledAt:       timeValue(g.LastPolledAt),
 		Status:             oauth2.DeviceAuthorizationStatus(g.Status),
 		VerificationHandle: g.VerificationHandle,
 		VerifiedBy:         g.VerifiedBy,
 		IdentityID:         g.IdentityID,
 		Authentication: oauth2.AuthenticationInfo{
 			Nonce:    g.AuthNonce,
-			AuthTime: g.AuthTime,
+			AuthTime: timeValue(g.AuthTime),
 			ACR:      g.AuthACR,
 			AMR:      g.AuthAMR,
 		},
@@ -152,7 +153,7 @@ func (r *OAuth2Repository) CompleteDeviceAuthorization(ctx context.Context, hand
 			Status:             string(status),
 			IdentityID:         identityID,
 			AuthNonce:          auth.Nonce,
-			AuthTime:           auth.AuthTime,
+			AuthTime:           nullableTime(auth.AuthTime),
 			AuthACR:            auth.ACR,
 			AuthAMR:            auth.AMR,
 			VerificationHandle: "",
@@ -183,15 +184,22 @@ func (r *OAuth2Repository) PollDeviceAuthorization(ctx context.Context, deviceCo
 	}
 	before := toCoreDevice(&row)
 
-	slowDown := !row.LastPolledAt.IsZero() && now.Before(row.LastPolledAt.Add(row.Interval))
+	slowDown := row.LastPolledAt != nil && now.Before(row.LastPolledAt.Add(row.Interval))
 	interval := row.Interval
 	if slowDown {
 		interval += oauth2.DeviceSlowDownIncrement
 	}
 
-	res := scoped(ctx, r.db).Model(&gormDeviceAuthorization{}).
-		Where("device_code = ? AND client_id = ? AND last_polled_at = ? AND poll_interval = ?",
-			deviceCode, clientID, row.LastPolledAt, row.Interval).
+	// The compare half of the compare-and-set: NULL never equals anything,
+	// so a first poll compares with IS NULL.
+	cas := scoped(ctx, r.db).Model(&gormDeviceAuthorization{}).
+		Where("device_code = ? AND client_id = ? AND poll_interval = ?", deviceCode, clientID, row.Interval)
+	if row.LastPolledAt == nil {
+		cas = cas.Where("last_polled_at IS NULL")
+	} else {
+		cas = cas.Where("last_polled_at = ?", *row.LastPolledAt)
+	}
+	res := cas.
 		Updates(map[string]any{"last_polled_at": now, "poll_interval": interval})
 	if res.Error != nil {
 		return nil, false, res.Error
