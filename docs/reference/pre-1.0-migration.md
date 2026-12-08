@@ -106,3 +106,19 @@ There is no mixed-version persistence migration from the 0.1 development
 adapters. Pre-1.0 adopters should migrate application-owned data using their
 own schema tooling, switch imports and adapters, then run the shared storage
 contract suite before deployment.
+- `gormstore.RegisterTenantIsolation(db)` became
+  `RegisterTenantIsolation(db, models ...any)`, and declaring tenancy is
+  required: call it, or `RegisterSingleTenant(db)` for a single-tenant
+  database, before using any repository. Existing calls compile unchanged.
+- `gormstore.EnableRowLevelSecurity` takes the tables of other stores that
+  share the database: `EnableRowLevelSecurity(ctx, db, tables...)`.
+- The ReBAC model reads and writes `relation_tuples` (the table the versioned
+  migrations create), not `rebac_relation_tuples`. Tuples written through
+  `AutoMigrateDev` to the old table are not migrated and carry no tenant.
+- The OAuth and SCIM GORM stores record the tenant on every row. Rows written
+  before upgrading carry an empty tenant, which is the partition of a context
+  with no tenant: single-tenant deployments are unaffected, multi-tenant ones
+  must re-register OAuth clients and backfill `scim_groups.tenant_id`. The
+  OAuth client key is `(id, tenant_id)`; apply the versioned migrations rather
+  than relying on `AutoMigrate`, which cannot change a key.
+- SCIM users in a multi-tenant deployment need `scim.MapperConfig.TenantField`.

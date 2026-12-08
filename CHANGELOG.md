@@ -9,6 +9,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Tenant isolation in `kayan-gorm` is enforced instead of assumed. An upsert
+  (`db.Save` of an existing ID, `clause.OnConflict`) from one tenant could
+  overwrite another tenant's row and move it into the caller's tenant; it now
+  fails with `tenant.ErrCrossTenant` on every dialect, atomically -- including
+  MySQL, where `ON DUPLICATE KEY UPDATE` takes no `WHERE` and each assignment
+  is now conditional on the row's owner. `Table(...)` with a map destination,
+  `Count`, `Pluck`, and `Updates` reached scoped tables unscoped; raw SQL,
+  string joins, and subqueries naming a scoped table ran with no tenant
+  predicate. The first group is now scoped and the second refused with
+  `ErrUnscopableQuery` (run them under `tenant.WithSystemContext`). A struct
+  with no tenant field mapped onto a scoped table is refused with
+  `ErrUnscopedModel`, and an insert under a system context must name its
+  tenant.
+- A database that never declared its tenancy ran every repository unscoped
+  with nothing failing. **Breaking:** every database must call
+  `RegisterTenantIsolation` or `RegisterSingleTenant`; until it does, scoped
+  statements fail with `ErrTenantIsolationNotRegistered`.
+- ReBAC relation tuples carried no tenant, so a grant written in one tenant
+  answered `TupleExists` in every other, and revoking it in one revoked it in
+  all. Tuples are now tenant-scoped, and the model uses the `relation_tuples`
+  table the versioned migrations create -- it used `rebac_relation_tuples`,
+  so ReBAC had no storage on the documented production path.
+- The `kayan-oidc-provider` GORM store scopes clients, authorization codes,
+  refresh tokens, and device codes by tenant. A code issued after a sign-in in
+  one tenant could be redeemed at another tenant's token endpoint, minting a
+  token for an identity that tenant never authenticated. **Breaking:** rows
+  written before the upgrade have an empty tenant; multi-tenant deployments
+  must re-register clients under their tenants.
+- The `kayan-scim` GORM store scopes users and groups by tenant, including the
+  sorted listings. A provisioning connector in one tenant read, renamed, and
+  deleted every other tenant's directory. **Breaking:** multi-tenant
+  deployments must set `scim.MapperConfig.TenantField`; user operations that
+  carry a tenant without it fail with `gormstore.ErrTenantFieldUnmapped`.
+- SCIM filters on MySQL quoted columns with double quotes, which MySQL reads
+  as string literals: `eq` matched nothing, and `ne` and `pr` returned the
+  whole directory. Columns are now quoted by the connected dialect.
+
 - `kayan-ldap` StartTLS works against real directories. go-ldap's StartTLS
   passes the TLS config to `tls.Client`, which does not derive `ServerName`
   from the address, so every StartTLS handshake failed with "either ServerName
@@ -95,6 +132,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional PostgreSQL row-level security for tenant isolation:
+  `gormstore.RowLevelSecurityMigrations()` and
+  `gormstore.EnableRowLevelSecurity`, which verifies the policies and refuses
+  superuser or `BYPASSRLS` roles. The OAuth and SCIM stores ship their own
+  policy migrations and `RowLevelSecurityTables()` for it to verify.
+- Versioned migrations for the `kayan-oidc-provider` and `kayan-scim` GORM
+  stores (`gormstore.Migrations(dialect)` in each), for PostgreSQL, MySQL, and
+  SQLite.
+
 - OAuth 2.0 device authorization grant (RFC 8628): `WithDeviceAuthorization`,
   `RequestDeviceAuthorization`, `VerifyUserCode`,
   `ApproveDeviceAuthorization` / `DenyDeviceAuthorization`, `DeviceToken`, and
@@ -132,6 +178,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Atomic Redis concurrency enforcement and OpenTelemetry governance metrics.
 
 ### Changed
+
+- The `kayan-oidc-provider` GORM store works on MySQL: unset times are stored
+  as NULL instead of `0000-00-00`, which strict mode rejects, so the device
+  grant failed at its first step.
+- SCIM user listings count and page inside one transaction, which row-level
+  security requires and which keeps `totalResults` consistent with the page.
 
 - Redis rate windows use Redis server time and random members, preventing
   application-replica clock skew and same-millisecond collisions from changing
