@@ -29,9 +29,11 @@ trap 'rm -f "${output}"' EXIT
 status=0
 go test ${race_flag} -count=1 -tags=integration -json ./... >"${output}" 2>&1 || status=$?
 
-# One "run" action is emitted per test and per subtest; count only top-level
-# tests so a change in subtest structure does not move the floor.
-ran="$(grep '"Action":"run","Package":"[^"]*","Test":"[^/"]*"}' "${output}" 2>/dev/null \
+# Count top-level tests that passed, not ones that started: a test that skips
+# for want of its service still emits "run", so counting those reported a run
+# that exercised nothing. Subtests are excluded so a change in subtest
+# structure does not move the floor.
+ran="$(grep '"Action":"pass","Package":"[^"]*","Test":"[^/"]*"' "${output}" 2>/dev/null \
   | grep -cE "\"Test\":\"[A-Za-z0-9_]*(${name_pattern})" || true)"
 ran="${ran:-0}"
 
