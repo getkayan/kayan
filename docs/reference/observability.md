@@ -6,7 +6,7 @@ structured logging, OpenTelemetry tracing, and metrics. It is separate from
 for those dependency trees.
 
 ```bash
-go get github.com/getkayan/kayan/kayan-observability@v0.4.0
+go get github.com/getkayan/kayan/kayan-observability@v0.5.0
 ```
 
 The module contains three independent packages:

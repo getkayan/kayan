@@ -3,7 +3,7 @@ module example/api-key
 go 1.25.5
 
 require (
-	github.com/getkayan/kayan/core v0.4.0
+	github.com/getkayan/kayan/core v0.5.0
 	github.com/google/uuid v1.6.0
 )
 
@@ -23,6 +23,6 @@ replace github.com/getkayan/kayan/core => ../../../core
 
 // Run: go mod tidy
 
-require github.com/getkayan/kayan/kayan-testing v0.4.0
+require github.com/getkayan/kayan/kayan-testing v0.5.0
 
 replace github.com/getkayan/kayan/kayan-testing => ../../../kayan-testing

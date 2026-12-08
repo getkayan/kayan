@@ -24,8 +24,8 @@ reg, login := flow.PasswordAuth(repo, factory, "email")
 Modules are published per directory. Import what you need:
 
 ```bash
-go get github.com/getkayan/kayan/core@v0.4.0
-go get github.com/getkayan/kayan/kayan-gorm@v0.4.0
+go get github.com/getkayan/kayan/core@v0.5.0
+go get github.com/getkayan/kayan/kayan-gorm@v0.5.0
 ```
 
 See the [complete Go API index](./docs/reference/go-api.md) for every exported
