@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `LockoutStrategy`, `RateLimitStrategy`, and the recovery manager's rate
+  limit keyed their counters by the identifier alone, so failed sign-ins for a
+  username in one tenant locked out the same username in every other tenant,
+  and one tenant's traffic spent another's limit. Default keys now carry the
+  tenant; a context with no tenant keeps the old key. A custom `KeyFunc` is
+  used as given.
+- The Redis SSO store keyed sessions by identity ID with no tenant, so a user
+  signing in to one tenant joined the SSO session of the user with the same ID
+  in another. Keys are now partitioned by tenant. SSO sessions live at the
+  upgrade are not found afterwards.
+- `RedisSessionStore` keys are partitioned by tenant, so a session ID or
+  refresh token from one tenant does not resolve in another.
+
+### Fixed
+
+- `RedisSessionStore` methods took no `context.Context`, so the store did not
+  implement `domain.SessionStorage` and could not be used with core at all,
+  although the documentation said it did. **Breaking:** every method now takes
+  a context. It also implements `domain.BulkSessionStorage`
+  (`DeleteSessionsByIdentity`), so a password reset can end a user's other
+  sessions.
+
 ## [0.4.0] - 2026-12-08
 
 ### Security
