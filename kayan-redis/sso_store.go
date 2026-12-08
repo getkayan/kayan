@@ -31,11 +31,21 @@ func NewRedisSSOStore(client redis.UniversalClient, prefix string) *RedisSSOStor
 	return &RedisSSOStore{client: client, prefix: prefix}
 }
 
-func (s *RedisSSOStore) sessionKey(id string) string  { return s.prefix + "session:" + id }
-func (s *RedisSSOStore) identityKey(id string) string { return s.prefix + "identity:" + id }
+// Keys are partitioned by the tenant in the context. Identity IDs are only
+// unique within a tenant: keyed by the identity alone, a sign-in by "u1" in
+// one tenant joined the SSO session of "u1" in another, and that session's
+// applications and logout reached across. The tenant is length-prefixed so
+// no choice of tenant and ID can spell another tenant's key.
+func (s *RedisSSOStore) sessionKey(ctx context.Context, id string) string {
+	return tenantPrefix(ctx, s.prefix) + "session:" + id
+}
+
+func (s *RedisSSOStore) identityKey(ctx context.Context, id string) string {
+	return tenantPrefix(ctx, s.prefix) + "identity:" + id
+}
 
 func (s *RedisSSOStore) CreateOrJoinSSOSession(ctx context.Context, candidate *session.SSOSession) (*session.SSOSession, error) {
-	identityKey := s.identityKey(candidate.IdentityID)
+	identityKey := s.identityKey(ctx, candidate.IdentityID)
 	for attempt := 0; attempt < maxSSORetries; attempt++ {
 		observedID, err := s.client.Get(ctx, identityKey).Result()
 		if err != nil && !errors.Is(err, redis.Nil) {
@@ -43,7 +53,7 @@ func (s *RedisSSOStore) CreateOrJoinSSOSession(ctx context.Context, candidate *s
 		}
 		keys := []string{identityKey}
 		if observedID != "" {
-			keys = append(keys, s.sessionKey(observedID))
+			keys = append(keys, s.sessionKey(ctx, observedID))
 		}
 		var result *session.SSOSession
 		err = s.client.Watch(ctx, func(tx *redis.Tx) error {
@@ -66,7 +76,7 @@ func (s *RedisSSOStore) CreateOrJoinSSOSession(ctx context.Context, candidate *s
 					return err
 				}
 				_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-					pipe.Set(ctx, s.sessionKey(candidate.ID), data, time.Until(candidate.ExpiresAt))
+					pipe.Set(ctx, s.sessionKey(ctx, candidate.ID), data, time.Until(candidate.ExpiresAt))
 					pipe.Set(ctx, identityKey, candidate.ID, time.Until(candidate.ExpiresAt))
 					return nil
 				})
@@ -74,7 +84,7 @@ func (s *RedisSSOStore) CreateOrJoinSSOSession(ctx context.Context, candidate *s
 				return err
 			}
 
-			existing, err := readSSO(ctx, tx, s.sessionKey(currentID))
+			existing, err := readSSO(ctx, tx, s.sessionKey(ctx, currentID))
 			if errors.Is(err, session.ErrSSONotFound) || (err == nil && (!existing.Active || !existing.ExpiresAt.After(candidate.CreatedAt))) {
 				if err := s.replaceExpired(ctx, tx, identityKey, existing, candidate); err != nil {
 					return err
@@ -93,7 +103,7 @@ func (s *RedisSSOStore) CreateOrJoinSSOSession(ctx context.Context, candidate *s
 				}
 			}
 			existing.AppSessions = append(existing.AppSessions, app)
-			if err := writeSSO(ctx, tx, s.sessionKey(existing.ID), existing); err != nil {
+			if err := writeSSO(ctx, tx, s.sessionKey(ctx, existing.ID), existing); err != nil {
 				return err
 			}
 			result = existing
@@ -120,9 +130,9 @@ func (s *RedisSSOStore) replaceExpired(ctx context.Context, tx *redis.Tx, identi
 	}
 	_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
 		if existing != nil {
-			pipe.Del(ctx, s.sessionKey(existing.ID))
+			pipe.Del(ctx, s.sessionKey(ctx, existing.ID))
 		}
-		pipe.Set(ctx, s.sessionKey(candidate.ID), data, time.Until(candidate.ExpiresAt))
+		pipe.Set(ctx, s.sessionKey(ctx, candidate.ID), data, time.Until(candidate.ExpiresAt))
 		pipe.Set(ctx, identityKey, candidate.ID, time.Until(candidate.ExpiresAt))
 		return nil
 	})
@@ -130,11 +140,11 @@ func (s *RedisSSOStore) replaceExpired(ctx context.Context, tx *redis.Tx, identi
 }
 
 func (s *RedisSSOStore) GetSSOSession(ctx context.Context, id string) (*session.SSOSession, error) {
-	return readSSO(ctx, s.client, s.sessionKey(id))
+	return readSSO(ctx, s.client, s.sessionKey(ctx, id))
 }
 
 func (s *RedisSSOStore) GetSSOSessionByIdentity(ctx context.Context, identityID string) (*session.SSOSession, error) {
-	id, err := s.client.Get(ctx, s.identityKey(identityID)).Result()
+	id, err := s.client.Get(ctx, s.identityKey(ctx, identityID)).Result()
 	if errors.Is(err, redis.Nil) {
 		return nil, session.ErrSSONotFound
 	}
@@ -206,15 +216,15 @@ func (s *RedisSSOStore) DeleteSSOSession(ctx context.Context, id string) error {
 		return err
 	}
 	_, err = s.client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
-		pipe.Del(ctx, s.sessionKey(id))
-		pipe.Del(ctx, s.identityKey(current.IdentityID))
+		pipe.Del(ctx, s.sessionKey(ctx, id))
+		pipe.Del(ctx, s.identityKey(ctx, current.IdentityID))
 		return nil
 	})
 	return err
 }
 
 func (s *RedisSSOStore) mutate(ctx context.Context, id string, mutate func(*session.SSOSession) error) error {
-	key := s.sessionKey(id)
+	key := s.sessionKey(ctx, id)
 	for attempt := 0; attempt < maxSSORetries; attempt++ {
 		err := s.client.Watch(ctx, func(tx *redis.Tx) error {
 			current, err := readSSO(ctx, tx, key)
