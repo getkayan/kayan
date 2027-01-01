@@ -168,6 +168,81 @@ sign-on single-process today. This is listed in the root
 
 ---
 
+## Delegated access
+
+When one authenticated identity acts for another, keep both IDs through
+authorization and audit. Use the exchange for standing grants. It consumes
+an already authenticated actor and issues a short-lived credential for one
+audience. Its API has no refresh method. Ordinary session consumers receive
+only one identity, so keep this credential on its own validation path.
+
+Implement `session.DelegationStore.FindDelegation(ctx, tenant, actor, factory)`.
+Populate the model returned by `factory()` and return it as `any`. Check the
+tenant and return an error on missing, expired or revoked grants. The mapping
+function converts your model to the wire identities. Increment the grant
+version on revocation or replacement, including when granting the same actor
+access to the same subject again.
+
+For example, the application might own this grant type and setup function
+
+```go
+type Assignment struct {
+    Owner, Delegate, Organization string
+    Generation int
+    Enabled bool
+}
+
+func newExchange(store session.DelegationStore, provider keys.Provider) (*session.DelegationExchange, error) {
+    source := session.DelegationSource{
+        Store: store,
+        Factory: func() any { return new(Assignment) },
+        Map: func(value any) (session.Delegation, error) {
+            a, ok := value.(*Assignment)
+            if !ok || a == nil || !a.Enabled {
+                return session.Delegation{}, session.ErrDelegationDenied
+            }
+            return session.Delegation{
+                Subject: a.Owner, Actor: a.Delegate,
+                Tenant: a.Organization, Version: a.Generation,
+            }, nil
+        },
+    }
+    tokens, err := session.NewJWTDelegationTokens(
+        keys.NewJWTSigner(provider), keys.Verifier(provider),
+    )
+    if err != nil {
+        return nil, err
+    }
+    return session.NewDelegationExchange("reports", source, tokens,
+        session.WithDelegationTTL(2*time.Minute))
+}
+```
+
+1. Authenticate the actor first. Pass only the authenticated tenant and actor
+   to `Exchange(ctx, tenant, actor)`. Never pass IDs directly from request data.
+   The grant source determines the subject.
+2. Use `Validate(ctx, raw)` before every operation. It authenticates the
+   envelope, checks the audience and lifetime, reloads the binding and
+   re-evaluates policy. A standalone signature check misses these decisions.
+3. Check current permissions for both identities in the validated tenant.
+   Record both IDs and the decision without logging the token.
+
+Use keys dedicated to delegation. For symmetric signing,
+`keys.NewDerivedHS256Provider(master, purpose)` accepts a high-entropy master
+of at least 32 bytes and a distinct purpose. Changing either invalidates existing
+tokens. For rotation, supply a provider with distinct key IDs and retain old
+verification keys until the corresponding tokens expire. Remote signers can
+implement `keys.Signer` and use a verification provider with public keys.
+The JWT strategy requires the `kayan-delegation+jwt` type and a single audience.
+Custom token strategies must authenticate all fields of `session.DelegationToken`.
+
+By default, the exchange uses five minutes, the system clock and the domain
+token generator. Configure `WithDelegationTTL` in whole seconds,
+`WithDelegationClock` and `WithDelegationTokenGenerator` at construction.
+`WithDelegationPolicy` adds a veto at issuance and validation.
+`WithDelegationObserver` receives the operation and outcome. Denied events
+omit grant details. All supplied implementations must support concurrent use.
+
 ## Session binding
 
 `identity.Session` records what a session is, not where it came from:

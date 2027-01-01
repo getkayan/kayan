@@ -421,6 +421,22 @@ library.
 
 ---
 
+## Delegated access
+
+[Delegation](../concepts/sessions.md#delegated-access) runs after actor
+authentication. `session.DelegationExchange` resolves a live application
+grant, checks the binding and enforces the audience, lifetime and policy.
+The actor and subject stay distinct. The operation dispatcher checks the
+current permissions of both identities. A delegated credential cannot be
+refreshed through the ordinary session manager.
+
+The host supplies a store, factory and mapping through
+`session.DelegationSource`. It selects the credential strategy through
+`session.DelegationTokens`. The JWT implementation accepts a signer and a
+context-aware verification lookup. Wiring `keys.NewJWTSigner` and
+`keys.Verifier` at the application boundary keeps `core/session` independent
+of key storage and transport. OAuth protocol handling stays in its own module.
+
 ## Reading the codebase
 
 A path through it that builds understanding in the right order:

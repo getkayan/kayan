@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [Delegated access](docs/concepts/sessions.md#delegated-access) lets an
+  authenticated actor use a standing grant for one subject, tenant and
+  audience. The exchange validates the live grant on every use. Applications
+  supply their own model, store and authorization rules. The default lifetime
+  is five minutes. Clock, identifier generator, token strategy, policy and
+  outcome observer are configurable.
+- `session.NewJWTDelegationTokens` accepts a signer and verification lookup.
+  `keys.Verifier` supports rotating providers. `keys.NewDerivedHS256Provider`
+  derives a separate symmetric key for each application-defined purpose.
+  Existing sessions and login methods are unchanged.
+
 ## [0.5.0] - 2026-12-08
 
 ### Security

@@ -8,7 +8,7 @@ to its canonical declaration and package documentation on pkg.go.dev. The linked
 guide beside each package explains lifecycle, security behavior, errors, and usage.
 Exported fields and interface methods are shown on the linked type declaration.
 
-**Coverage:** 32 packages, 2126 exported symbols.
+**Coverage:** 32 packages, 2150 exported symbols.
 
 ## Packages
 
@@ -926,6 +926,7 @@ Package keys defines how Kayan obtains signing keys and produces signed tokens.
 - [`method Key.Validate`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#Key.Validate) - Validate reports whether k is usable.
 - [`func KeyToJWK`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#KeyToJWK) - KeyToJWK converts the public half of k to a JWK.
 - [`func Keyfunc`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#Keyfunc) - Keyfunc returns a [jwt.Keyfunc] that resolves the verification key by the token's "kid" header.
+- [`func NewDerivedHS256Provider`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#NewDerivedHS256Provider) - NewDerivedHS256Provider derives a purpose-specific symmetric key from a high-entropy master secret.
 - [`func NewJWTSigner`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#NewJWTSigner) - NewJWTSigner returns a Signer that signs with p's active key.
 - [`func NewStaticProvider`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#NewStaticProvider) - NewStaticProvider returns a Provider serving active for signing, and active plus retired for verification.
 - [`func NewStaticProviderWithError`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#NewStaticProviderWithError) - NewStaticProviderWithError is [NewStaticProvider] that reports an error instead of panicking.
@@ -941,6 +942,7 @@ Package keys defines how Kayan obtains signing keys and produces signed tokens.
 - [`method StaticProvider.Verification`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#StaticProvider.Verification) - Verification implements [Provider].
 - [`const UseEncryption`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#UseEncryption) - Use values for [Key.Use], per RFC 7517 section 4.2.
 - [`const UseSignature`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#UseSignature) - Use values for [Key.Use], per RFC 7517 section 4.2.
+- [`func Verifier`](https://pkg.go.dev/github.com/getkayan/kayan/core/keys#Verifier) - Verifier binds a provider to Keyfunc while preserving each request's context and the provider's current verification keys across rotations.
 
 ## `github.com/getkayan/kayan/core/mfa`
 
@@ -1200,6 +1202,18 @@ Package session provides session management for Kayan IAM.
 - [`method DatabaseStrategy.Refresh`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DatabaseStrategy.Refresh)
 - [`method DatabaseStrategy.RevokeAll`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DatabaseStrategy.RevokeAll) - RevokeAll deletes every stored session belonging to an identity.
 - [`method DatabaseStrategy.Validate`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DatabaseStrategy.Validate)
+- [`type Delegation`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#Delegation) - Delegation describes an active grant at the token boundary.
+- [`type DelegationEvent`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationEvent) - DelegationEvent is a redacted observation of an exchange or validation.
+- [`type DelegationExchange`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationExchange) - DelegationExchange mediates a standing grant after authentication.
+- [`method DelegationExchange.Exchange`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationExchange.Exchange) - Exchange takes the tenant and actor from an already authenticated identity.
+- [`method DelegationExchange.Validate`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationExchange.Validate) - Validate authenticates the token before any grant lookup, then checks the live binding and optional policy again, including on replay.
+- [`type DelegationOption`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationOption)
+- [`type DelegationSigner`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationSigner) - DelegationSigner is satisfied by keys.Signer, including remote signers.
+- [`type DelegationSource`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationSource) - DelegationSource adapts an application's grant model.
+- [`type DelegationStore`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationStore) - DelegationStore loads the application-owned grant for an authenticated actor.
+- [`type DelegationToken`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationToken) - DelegationToken is the authenticated envelope passed to the token strategy.
+- [`type DelegationTokens`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#DelegationTokens) - DelegationTokens binds both principals to one audience and lifetime.
+- [`var ErrDelegationDenied`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#ErrDelegationDenied) - ErrDelegationDenied covers missing, invalid, stale and disallowed grants.
 - [`var ErrSSOAppNotFound`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#ErrSSOAppNotFound)
 - [`var ErrSSOExpired`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#ErrSSOExpired)
 - [`var ErrSSOInactive`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#ErrSSOInactive)
@@ -1207,6 +1221,9 @@ Package session provides session management for Kayan IAM.
 - [`type IdentityRevocationStore`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#IdentityRevocationStore) - IdentityRevocationStore revokes every session belonging to an identity.
 - [`type JWTClaims`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTClaims) - JWTClaims represents the data stored in the JWT.
 - [`type JWTConfig`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTConfig) - JWTConfig holds the configuration for JWT-based sessions.
+- [`type JWTDelegationTokens`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTDelegationTokens) - JWTDelegationTokens authenticates the signed envelope.
+- [`method JWTDelegationTokens.Issue`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTDelegationTokens.Issue) - Issue signs the actor, subject, audience, tenant and grant generation.
+- [`method JWTDelegationTokens.Verify`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTDelegationTokens.Verify) - Verify authenticates only tokens of the delegated type.
 - [`type JWTStrategy`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTStrategy) - JWTStrategy implements the session strategy using JSON Web Tokens.
 - [`method JWTStrategy.Create`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTStrategy.Create)
 - [`method JWTStrategy.Delete`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#JWTStrategy.Delete)
@@ -1237,7 +1254,9 @@ Package session provides session management for Kayan IAM.
 - [`method MemorySSOStore.JoinSSOSession`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#MemorySSOStore.JoinSSOSession)
 - [`method MemorySSOStore.LeaveSSOSession`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#MemorySSOStore.LeaveSSOSession)
 - [`func NewDatabaseStrategy`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewDatabaseStrategy)
+- [`func NewDelegationExchange`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewDelegationExchange) - NewDelegationExchange builds an immutable exchange.
 - [`func NewHS256Strategy`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewHS256Strategy) - NewHS256Strategy is a convenience constructor for HS256 strategy.
+- [`func NewJWTDelegationTokens`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewJWTDelegationTokens) - NewJWTDelegationTokens accepts a signer and a context-aware verification key lookup.
 - [`func NewJWTStrategy`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewJWTStrategy) - NewJWTStrategy creates a new JWT strategy with the given configuration.
 - [`func NewManager`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewManager) - NewManager creates a new session Manager with the given strategy.
 - [`func NewMemoryRevocationStore`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#NewMemoryRevocationStore)
@@ -1257,6 +1276,11 @@ Package session provides session management for Kayan IAM.
 - [`type SSOStore`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#SSOStore) - SSOStore persists SSO sessions.
 - [`type Session`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#Session)
 - [`type Strategy`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#Strategy) - Strategy defines the interface for session management strategies.
+- [`func WithDelegationClock`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithDelegationClock) - WithDelegationClock sets the time source for issuance and validation.
+- [`func WithDelegationObserver`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithDelegationObserver) - WithDelegationObserver reports outcomes without sharing raw credentials.
+- [`func WithDelegationPolicy`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithDelegationPolicy) - WithDelegationPolicy allows an additional veto at issue and validation.
+- [`func WithDelegationTTL`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithDelegationTTL) - WithDelegationTTL sets both the issuance lifetime and validation ceiling.
+- [`func WithDelegationTokenGenerator`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithDelegationTokenGenerator) - WithDelegationTokenGenerator supplies unique credential identifiers.
 - [`func WithSSOClock`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithSSOClock) - WithSSOClock sets the clock used for timestamps and expiry checks.
 - [`func WithSSOIDGenerator`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithSSOIDGenerator) - WithSSOIDGenerator sets the generator used for SSO and app-session IDs.
 - [`func WithSSOTTL`](https://pkg.go.dev/github.com/getkayan/kayan/core/session#WithSSOTTL) - WithSSOTTL sets the session TTL.
